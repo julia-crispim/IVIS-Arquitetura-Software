@@ -1,0 +1,15 @@
+# Dependências
+node_modules/
+
+# Arquivos gerados pelo sistema
+dist/
+_pycache_/
+*.pyc
+backend/ivis.db
+backend/uploads/
+backend/processed/
+
+# Cache dos linters e testes
+.ruff_cache/
+.pytest_cache/
+.eslintcache
