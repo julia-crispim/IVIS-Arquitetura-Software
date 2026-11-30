@@ -1,0 +1,37 @@
+# Frontend
+node_modules/
+dist/
+
+# Python
+.venv/
+venv/
+_pycache_/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+
+# Banco de dados local
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Arquivos de processamento
+backend/uploads/
+backend/processed/
+backend/tools/output/
+
+# Backups e arquivos locais
+_backups/
+.claude/
+.vscode/
+*.log
+
+# Credenciais
+.env
+.env.*
+!.env.example
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
