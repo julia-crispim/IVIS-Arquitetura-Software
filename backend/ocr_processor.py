@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import cv2
 import easyocr
@@ -440,8 +440,88 @@ def avaliar_qualidade_leitura(resultados_ocr, caminho_imagem):
     return avisos
 
 
-def processar_etiqueta(caminho_imagem: str | Path) -> dict[str, Any]:
-    """Executa OCR no recorte YOLO e devolve resultado pronto para a API."""
+# --- Estratégias de extração dos campos (padrão Strategy) -----------------------
+# O OCR devolve tuplas (bbox, texto, confiança). Existem dois algoritmos para
+# transformar essas tuplas em lote/fabricação/validade: a leitura por linhas
+# (principal) e o extrator antigo de cartucho (reserva). Cada algoritmo é uma
+# estratégia intercambiável; processar_etiqueta só conhece a interface.
+
+Campos = tuple[str | None, str | None, str | None]
+
+
+class EstrategiaExtracao(Protocol):
+    """Interface comum: recebe os resultados do OCR e devolve os três campos."""
+
+    nome: str
+
+    def extrair(self, resultados) -> Campos: ...
+
+
+class ExtracaoPorLinhas:
+    """Agrupa os textos em linhas e usa os rótulos L/F/V (algoritmo principal)."""
+
+    nome = "por_linhas"
+
+    def extrair(self, resultados) -> Campos:
+        return extrair_por_linhas(resultados)
+
+
+class ExtracaoCartucho:
+    """Extrator antigo: procura padrões de lote e data na lista de textos."""
+
+    nome = "cartucho"
+
+    def extrair(self, resultados) -> Campos:
+        lote, fabricacao, validade = extrair_dados_cartucho(_textos_validos(resultados))
+        return (
+            lote,
+            corrigir_data(fabricacao) if fabricacao else None,
+            corrigir_data(validade) if validade else None,
+        )
+
+
+class ExtracaoEmCadeia:
+    """Aplica as estratégias em ordem; as seguintes só preenchem campos vazios."""
+
+    nome = "em_cadeia"
+
+    def __init__(self, estrategias: list[EstrategiaExtracao]):
+        if not estrategias:
+            raise ValueError("Informe ao menos uma estratégia de extração.")
+        self.estrategias = list(estrategias)
+
+    def extrair(self, resultados) -> Campos:
+        primeira, *reservas = self.estrategias
+        campos = list(primeira.extrair(resultados))
+        if all(campos) or not reservas:
+            return tuple(campos)
+        for estrategia in reservas:
+            novos = estrategia.extrair(resultados)
+            campos = [atual or novo for atual, novo in zip(campos, novos)]
+            if all(campos):
+                break
+        # Uma reserva pode repetir a mesma data nos dois campos; nesse caso a
+        # validade fica vazia para o operador conferir (regra do código original).
+        if campos[1] and campos[2] and campos[1] == campos[2]:
+            campos[2] = None
+        return tuple(campos)
+
+
+def _textos_validos(resultados) -> list[str]:
+    return [texto.strip() for _bbox, texto, prob in resultados if texto.strip() and prob > 0.0]
+
+
+# Estratégia usada pelo sistema: linhas primeiro, cartucho como reserva.
+EXTRACAO_PADRAO: EstrategiaExtracao = ExtracaoEmCadeia([ExtracaoPorLinhas(), ExtracaoCartucho()])
+
+
+def processar_etiqueta(
+    caminho_imagem: str | Path, estrategia: EstrategiaExtracao | None = None
+) -> dict[str, Any]:
+    """Executa OCR no recorte YOLO e devolve resultado pronto para a API.
+
+    `estrategia` permite trocar o algoritmo de extração (padrão: EXTRACAO_PADRAO).
+    """
     caminho = Path(caminho_imagem)
     if not caminho.exists():
         raise FileNotFoundError(f"Imagem não encontrada: {caminho}")
@@ -461,18 +541,8 @@ def processar_etiqueta(caminho_imagem: str | Path) -> dict[str, Any]:
     resultados = obter_leitor().readtext(
         imagem_ocr, detail=1, paragraph=False, allowlist=OCR_ALLOWLIST
     )
-    textos_validos = [
-        texto.strip() for _bbox, texto, prob in resultados if texto.strip() and prob > 0.0
-    ]
-    lote, fabricacao, validade = extrair_por_linhas(resultados)
-    # Fallback para o extrator antigo apenas nos campos que ficaram vazios.
-    if not (lote and fabricacao and validade):
-        lote_a, fab_a, val_a = extrair_dados_cartucho(textos_validos)
-        lote = lote or lote_a
-        fabricacao = fabricacao or (corrigir_data(fab_a) if fab_a else None)
-        validade = validade or (corrigir_data(val_a) if val_a else None)
-        if fabricacao and validade and fabricacao == validade:
-            validade = None
+    textos_validos = _textos_validos(resultados)
+    lote, fabricacao, validade = (estrategia or EXTRACAO_PADRAO).extrair(resultados)
     erros = validar_campos_obrigatorios(lote, fabricacao, validade)
     avisos = avaliar_qualidade_leitura(resultados, caminho)
 
