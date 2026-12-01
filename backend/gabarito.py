@@ -14,7 +14,8 @@ escolhido por maioria ou ao acaso.
 from __future__ import annotations
 
 import re
-import unicodedata
+
+from texto import sem_acento, sem_prefixo_lote
 
 CAMPOS = ("lote", "fabricacao", "validade")
 NOMES_CAMPOS = {"lote": "Lote", "fabricacao": "Fabricação", "validade": "Validade"}
@@ -28,21 +29,14 @@ ORIGEM_MANUAL = "Confirmado pelo operador"
 STATUS_AGUARDANDO = "Aguardando gabarito"
 
 
-def _sem_acento(texto: str) -> str:
-    texto = unicodedata.normalize("NFD", texto)
-    return "".join(c for c in texto if unicodedata.category(c) != "Mn")
-
-
 def normalizar_valor(campo: str, valor) -> str:
     """Forma canônica para comparação (não altera o valor exibido)."""
-    texto = _sem_acento(str(valor or "")).upper()
+    texto = sem_acento(str(valor or "")).upper()
     texto = "".join(texto.split())
     if texto in ("", "NAOIDENTIFICADO", "NAOLEGIVEL", "NONE"):
         return ""
     if campo == "lote":
-        if texto.startswith("L") and texto[1:].isdigit():
-            texto = texto[1:]
-        return texto
+        return sem_prefixo_lote(texto)
     m = re.fullmatch(r"([A-Z]{3})/(\d{2}|\d{4})", texto)
     if m:  # MAR/26 e MAR/2026 são a mesma data
         ano = m.group(2) if len(m.group(2)) == 4 else "20" + m.group(2)

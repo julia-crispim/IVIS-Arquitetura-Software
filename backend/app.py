@@ -19,6 +19,7 @@ from gabarito import (
 )
 from observabilidade import configurar_observabilidade, logger, metricas
 from ocr_processor import processar_etiqueta
+from repositorio import RepositorioInspecoes
 from servico_inspecao import (
     InspecaoVideoFacade,
     NenhumaEmbalagemEncontrada,
@@ -105,6 +106,7 @@ def ensure_inspection_columns():
 
 
 ensure_inspection_columns()
+repositorio = RepositorioInspecoes()
 
 # Pastas utilizadas pelo processamento de imagens
 BASE_DIR = Path(__file__).parent
@@ -558,16 +560,7 @@ def get_processed_image(filename):
 # Consulta todas as inspeções
 @app.route("/api/inspections", methods=["GET"])
 def get_inspections():
-    connection = get_connection()
-
-    inspections = connection.execute("""
-        SELECT * FROM inspections
-        ORDER BY id DESC
-    """).fetchall()
-
-    connection.close()
-
-    return jsonify([dict(item) for item in inspections]), 200
+    return jsonify(repositorio.listar()), 200
 
 
 # Registra uma nova inspeção
@@ -581,68 +574,8 @@ def create_inspection():
     if not data.get("product") or not data.get("ai_status"):
         return jsonify({"error": "Produto e classificação da IA são obrigatórios"}), 400
 
-    connection = get_connection()
-
-    cursor = connection.execute(
-        """
-        INSERT INTO inspections (
-            product, lot_read, expected_lot, expiry_read, expected_expiry,
-            ai_status, ai_finding, image_path, operator_status,
-            operator_action, reviewed_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE NULL END)
-    """,
-        (
-            data.get("product"),
-            data.get("lot_read"),
-            data.get("expected_lot"),
-            data.get("expiry_read"),
-            data.get("expected_expiry"),
-            data.get("ai_status"),
-            data.get("ai_finding"),
-            data.get("image_path"),
-            data.get("operator_status"),
-            data.get("operator_action"),
-            data.get("operator_status"),
-        ),
-    )
-
-    inspection_id = cursor.lastrowid
-    feedback_id = None
-
-    # Quando houver correção, registra inspeção e feedback na mesma transação.
-    if data.get("corrected_status"):
-        feedback_cursor = connection.execute(
-            """
-            INSERT INTO feedbacks (
-                inspection_id, original_status, corrected_status,
-                corrected_lot, corrected_expiry, correction_note,
-                corrected_manufacturing
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-            (
-                inspection_id,
-                data.get("ai_status"),
-                data.get("corrected_status"),
-                data.get("corrected_lot"),
-                data.get("corrected_expiry"),
-                data.get("correction_note"),
-                data.get("corrected_manufacturing"),
-            ),
-        )
-        feedback_id = feedback_cursor.lastrowid
-        connection.execute(
-            """
-            UPDATE inspections
-            SET operator_status = ?, operator_action = ?, reviewed_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-        """,
-            (data.get("corrected_status"), "Corrigido pelo operador", inspection_id),
-        )
-
-    connection.commit()
-    connection.close()
+    # Quando houver correção, inspeção e feedback são gravados na mesma transação.
+    inspection_id, feedback_id = repositorio.criar(data)
 
     return jsonify(
         {
@@ -656,59 +589,31 @@ def create_inspection():
 # Consulta uma inspeção específica
 @app.route("/api/inspections/<int:inspection_id>", methods=["GET"])
 def get_inspection(inspection_id):
-    connection = get_connection()
-
-    inspection = connection.execute(
-        """
-        SELECT * FROM inspections WHERE id = ?
-    """,
-        (inspection_id,),
-    ).fetchone()
-
-    connection.close()
+    inspection = repositorio.buscar(inspection_id)
 
     if inspection is None:
         return jsonify({"error": "Inspeção não encontrada"}), 404
 
-    return jsonify(dict(inspection)), 200
+    return jsonify(inspection), 200
 
 
 # Confirma uma inspeção já existente sem criar uma linha duplicada.
 @app.route("/api/inspections/<int:inspection_id>/confirm", methods=["POST"])
 def confirm_inspection(inspection_id):
     data = request.get_json(silent=True) or {}
-    connection = get_connection()
-
-    inspection = connection.execute(
-        "SELECT id, ai_status, operator_status FROM inspections WHERE id = ?", (inspection_id,)
-    ).fetchone()
+    inspection = repositorio.buscar(inspection_id)
 
     if inspection is None:
-        connection.close()
         return jsonify({"error": "Inspeção não encontrada"}), 404
 
     if inspection["operator_status"]:
-        connection.close()
         return jsonify({"error": "Esta inspeção já foi avaliada"}), 409
 
     operator_status = data.get("operator_status") or inspection["ai_status"]
     if operator_status not in ("Conforme", "Não Conforme"):
-        connection.close()
         return jsonify({"error": "Veredito do operador inválido"}), 400
 
-    connection.execute(
-        """
-        UPDATE inspections
-        SET operator_status = ?,
-            operator_action = ?,
-            reviewed_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-    """,
-        (operator_status, "Resultado confirmado pelo operador", inspection_id),
-    )
-
-    connection.commit()
-    connection.close()
+    repositorio.confirmar(inspection_id, operator_status)
 
     return jsonify(
         {
@@ -727,57 +632,12 @@ def create_feedback(inspection_id):
     if not data or not data.get("corrected_status"):
         return jsonify({"error": "A classificação corrigida é obrigatória"}), 400
 
-    connection = get_connection()
-
-    inspection = connection.execute(
-        """
-        SELECT * FROM inspections WHERE id = ?
-    """,
-        (inspection_id,),
-    ).fetchone()
+    inspection = repositorio.buscar(inspection_id)
 
     if inspection is None:
-        connection.close()
         return jsonify({"error": "Inspeção não encontrada"}), 404
 
-    cursor = connection.execute(
-        """
-        INSERT INTO feedbacks (
-            inspection_id,
-            original_status,
-            corrected_status,
-            corrected_lot,
-            corrected_expiry,
-            correction_note,
-            corrected_manufacturing
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """,
-        (
-            inspection_id,
-            inspection["ai_status"],
-            data["corrected_status"],
-            data.get("corrected_lot"),
-            data.get("corrected_expiry"),
-            data.get("correction_note"),
-            data.get("corrected_manufacturing"),
-        ),
-    )
-
-    connection.execute(
-        """
-        UPDATE inspections
-        SET operator_status = ?,
-            operator_action = ?,
-            reviewed_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-    """,
-        (data["corrected_status"], "Corrigido pelo operador", inspection_id),
-    )
-
-    connection.commit()
-    feedback_id = cursor.lastrowid
-    connection.close()
+    feedback_id = repositorio.registrar_feedback(inspection_id, inspection["ai_status"], data)
 
     return jsonify(
         {
@@ -791,58 +651,13 @@ def create_feedback(inspection_id):
 # Consulta todos os feedbacks
 @app.route("/api/feedbacks", methods=["GET"])
 def get_feedbacks():
-    connection = get_connection()
-
-    feedbacks = connection.execute("""
-        SELECT
-            feedbacks.*,
-            inspections.product,
-            inspections.ai_finding
-        FROM feedbacks
-        INNER JOIN inspections
-            ON inspections.id = feedbacks.inspection_id
-        ORDER BY feedbacks.id DESC
-    """).fetchall()
-
-    connection.close()
-
-    return jsonify([dict(item) for item in feedbacks]), 200
+    return jsonify(repositorio.listar_feedbacks()), 200
 
 
 # Indicadores da Visão Geral
 @app.route("/api/stats", methods=["GET"])
 def get_stats():
-    connection = get_connection()
-
-    total = connection.execute("""
-        SELECT COUNT(*) FROM inspections
-    """).fetchone()[0]
-
-    conformes = connection.execute("""
-        SELECT COUNT(*) FROM inspections
-        WHERE COALESCE(operator_status, ai_status) = 'Conforme'
-    """).fetchone()[0]
-
-    nao_conformes = connection.execute("""
-        SELECT COUNT(*) FROM inspections
-        WHERE COALESCE(operator_status, ai_status) = 'Não Conforme'
-    """).fetchone()[0]
-
-    pendentes = connection.execute("""
-        SELECT COUNT(*) FROM inspections
-        WHERE operator_status IS NULL
-    """).fetchone()[0]
-
-    connection.close()
-
-    return jsonify(
-        {
-            "total": total,
-            "conformes": conformes,
-            "nao_conformes": nao_conformes,
-            "pendentes": pendentes,
-        }
-    ), 200
+    return jsonify(repositorio.indicadores()), 200
 
 
 if __name__ == "__main__":

@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import unicodedata
 from pathlib import Path
 
 from database import get_connection
 from gabarito import CAMPOS as CAMPOS_GABARITO, STATUS_DEFINIDO, classificar, definir_gabarito
 from observabilidade import logger, medir
 from ocr_processor import processar_embalagem
+from texto import normalizar_leitura, normalizar_lote
 from yolo_detector import detect_video_packages
 
 # Valor padronizado para campo que o OCR não conseguiu ler (nunca inventar).
@@ -26,20 +26,6 @@ def padronizar_campo(valor):
     texto = str(valor or "").strip()
     if normalizar_leitura(texto) in ("", "NAOIDENTIFICADO", "NAOLEGIVEL", "NONE"):
         return NAO_IDENTIFICADO
-    return texto
-
-
-def normalizar_leitura(valor):
-    texto = str(valor or "").upper().strip()
-    texto = unicodedata.normalize("NFD", texto)
-    texto = "".join(char for char in texto if unicodedata.category(char) != "Mn")
-    return "".join(texto.split())
-
-
-def normalizar_lote(valor):
-    texto = normalizar_leitura(valor)
-    if texto.startswith("L") and texto[1:].isdigit():
-        texto = texto[1:]
     return texto
 
 
