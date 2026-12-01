@@ -1,20 +1,26 @@
-from flask import Flask, jsonify, request, send_from_directory
-from flask_cors import CORS
-from pathlib import Path
-from uuid import uuid4
-from werkzeug.utils import secure_filename
 import json
 import unicodedata
+from pathlib import Path
 from threading import Lock
+from uuid import uuid4
 
-from yolo_detector import detect_image, detect_video_packages
-from ocr_processor import processar_etiqueta, processar_embalagem
+from flask import Flask, jsonify, request, send_from_directory
+from flask_cors import CORS
+from werkzeug.utils import secure_filename
 
-from database import initialize_database, get_connection
+from database import get_connection, initialize_database
 from gabarito import (
-    CAMPOS as CAMPOS_GABARITO, NOMES_CAMPOS, STATUS_DEFINIDO, STATUS_PENDENTE,
-    ORIGEM_MANUAL, definir_gabarito, classificar, normalizar_valor,
+    CAMPOS as CAMPOS_GABARITO,
+    NOMES_CAMPOS,
+    ORIGEM_MANUAL,
+    STATUS_DEFINIDO,
+    STATUS_PENDENTE,
+    classificar,
+    definir_gabarito,
+    normalizar_valor,
 )
+from ocr_processor import processar_embalagem, processar_etiqueta
+from yolo_detector import detect_image, detect_video_packages
 
 app = Flask(__name__)
 CORS(app)
@@ -62,8 +68,10 @@ def avaliar_conformidade_gabarito(detected, ocr):
     lote = ocr.get("lote")
     fabricacao = ocr.get("fabricacao")
     validade = ocr.get("validade")
-    legivel = all(normalizar_leitura(v) not in ("", "NAOIDENTIFICADO", "NAOLEGIVEL")
-                  for v in (lote, fabricacao, validade))
+    legivel = all(
+        normalizar_leitura(v) not in ("", "NAOIDENTIFICADO", "NAOLEGIVEL")
+        for v in (lote, fabricacao, validade)
+    )
     if not detected:
         return "Não Conforme", "Embalagem não localizada pelo YOLO"
     if not legivel:
@@ -71,10 +79,14 @@ def avaliar_conformidade_gabarito(detected, ocr):
 
     divergencias = []
     if normalizar_lote(lote) != normalizar_lote(GABARITO["lote"]):
-        divergencias.append(f"Lote divergente: {normalizar_lote(lote)} (gabarito {GABARITO['lote']})")
+        divergencias.append(
+            f"Lote divergente: {normalizar_lote(lote)} (gabarito {GABARITO['lote']})"
+        )
     for campo, rotulo in (("fabricacao", "Fabricação"), ("validade", "Validade")):
         if normalizar_leitura(ocr.get(campo)) != normalizar_leitura(GABARITO[campo]):
-            divergencias.append(f"{rotulo} divergente: {ocr.get(campo)} (gabarito {GABARITO[campo]})")
+            divergencias.append(
+                f"{rotulo} divergente: {ocr.get(campo)} (gabarito {GABARITO[campo]})"
+            )
     if divergencias:
         return "Não Conforme", "; ".join(divergencias)
     return "Conforme", "Lote, fabricação e validade correspondem ao gabarito"
@@ -122,25 +134,24 @@ TEST_IMAGES_DIR.mkdir(exist_ok=True)
 # Verifica se o backend está funcionando
 @app.route("/api/health", methods=["GET"])
 def health():
-    return jsonify({
-        "status": "online",
-        "system": "IVIS",
-        "message": "Backend funcionando corretamente"
-    }), 200
-
+    return jsonify(
+        {"status": "online", "system": "IVIS", "message": "Backend funcionando corretamente"}
+    ), 200
 
 
 @app.route("/api/import-test-images", methods=["POST"])
 def import_test_images():
     """Importa imagens novas uma única vez, sem manter transação aberta durante YOLO/OCR."""
     if not IMPORT_TEST_IMAGES_LOCK.acquire(blocking=False):
-        return jsonify({
-            "message": "A importação já está em andamento.",
-            "imported_count": 0,
-            "imported": [],
-            "errors": [],
-            "busy": True,
-        }), 200
+        return jsonify(
+            {
+                "message": "A importação já está em andamento.",
+                "imported_count": 0,
+                "imported": [],
+                "errors": [],
+                "busy": True,
+            }
+        ), 200
 
     extensions = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
     imported = []
@@ -164,13 +175,14 @@ def import_test_images():
                 try:
                     existing = existing_connection.execute(
                         "SELECT id, lot_read, manufacturing_read, expiry_read, detected, ai_status "
-                        "FROM inspections WHERE image_path = ?", (stored_path,)
+                        "FROM inspections WHERE image_path = ?",
+                        (stored_path,),
                     ).fetchone()
                     if existing:
                         cleaned_lot = normalizar_lote(existing["lot_read"])
                         existing_connection.execute(
                             "UPDATE inspections SET lot_read = ?, expected_lot = ? WHERE id = ?",
-                            (cleaned_lot or existing["lot_read"], GABARITO["lote"], existing["id"])
+                            (cleaned_lot or existing["lot_read"], GABARITO["lote"], existing["id"]),
                         )
                         existing_connection.commit()
                     if existing and existing["ai_status"] == "Em avaliação":
@@ -182,13 +194,22 @@ def import_test_images():
                         updated_status, updated_finding = avaliar_conformidade_gabarito(
                             bool(existing["detected"]), existing_ocr
                         )
-                        existing_connection.execute("""
+                        existing_connection.execute(
+                            """
                             UPDATE inspections
                             SET expected_lot = ?, expected_expiry = ?, expected_manufacturing = ?,
                                 ai_status = ?, ai_finding = ?
                             WHERE id = ?
-                        """, (GABARITO["lote"], GABARITO["validade"], GABARITO["fabricacao"],
-                              updated_status, updated_finding, existing["id"]))
+                        """,
+                            (
+                                GABARITO["lote"],
+                                GABARITO["validade"],
+                                GABARITO["fabricacao"],
+                                updated_status,
+                                updated_finding,
+                                existing["id"],
+                            ),
+                        )
                         existing_connection.commit()
                 finally:
                     existing_connection.close()
@@ -200,11 +221,11 @@ def import_test_images():
                 ocr = {}
                 annotated_name = (
                     Path(detection["annotated_image"]).name
-                    if detection.get("annotated_image") else None
+                    if detection.get("annotated_image")
+                    else None
                 )
                 crop_name = (
-                    Path(detection["crop_image"]).name
-                    if detection.get("crop_image") else None
+                    Path(detection["crop_image"]).name if detection.get("crop_image") else None
                 )
 
                 if detected and detection.get("crop_image"):
@@ -222,7 +243,8 @@ def import_test_images():
                 # Abre a conexão somente para gravar uma inspeção e confirma logo em seguida.
                 connection = get_connection()
                 try:
-                    cursor = connection.execute("""
+                    cursor = connection.execute(
+                        """
                         INSERT OR IGNORE INTO inspections (
                             product, lot_read, expected_lot, expiry_read, expected_expiry,
                             ai_status, ai_finding, image_path, operator_status, operator_action,
@@ -230,12 +252,24 @@ def import_test_images():
                             crop_image, ocr_errors, detected
                         )
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?)
-                    """, (
-                        "Paracetamol 750mg", lot, GABARITO["lote"], expiry, GABARITO["validade"],
-                        ai_status, finding, stored_path,
-                        manufacturing, GABARITO["fabricacao"], annotated_name, crop_name,
-                        json.dumps(ocr_errors, ensure_ascii=False), 1 if detected else 0,
-                    ))
+                    """,
+                        (
+                            "Paracetamol 750mg",
+                            lot,
+                            GABARITO["lote"],
+                            expiry,
+                            GABARITO["validade"],
+                            ai_status,
+                            finding,
+                            stored_path,
+                            manufacturing,
+                            GABARITO["fabricacao"],
+                            annotated_name,
+                            crop_name,
+                            json.dumps(ocr_errors, ensure_ascii=False),
+                            1 if detected else 0,
+                        ),
+                    )
                     connection.commit()
                     if cursor.rowcount:
                         imported.append({"id": cursor.lastrowid, "filename": image_file.name})
@@ -245,12 +279,14 @@ def import_test_images():
             except Exception as error:
                 errors.append({"filename": image_file.name, "error": str(error)})
 
-        return jsonify({
-            "message": "Importação automática concluída",
-            "imported_count": len(imported),
-            "imported": imported,
-            "errors": errors,
-        }), 200
+        return jsonify(
+            {
+                "message": "Importação automática concluída",
+                "imported_count": len(imported),
+                "imported": imported,
+                "errors": errors,
+            }
+        ), 200
     finally:
         IMPORT_TEST_IMAGES_LOCK.release()
 
@@ -264,16 +300,12 @@ def get_test_image(filename):
 @app.route("/api/detect", methods=["POST"])
 def detect():
     if "image" not in request.files:
-        return jsonify({
-            "error": "Nenhuma imagem foi enviada"
-        }), 400
+        return jsonify({"error": "Nenhuma imagem foi enviada"}), 400
 
     file = request.files["image"]
 
     if not file.filename:
-        return jsonify({
-            "error": "Nome do arquivo inválido"
-        }), 400
+        return jsonify({"error": "Nome do arquivo inválido"}), 400
 
     filename = secure_filename(file.filename)
     upload_path = UPLOAD_DIR / f"{uuid4().hex}_{filename}"
@@ -284,13 +316,9 @@ def detect():
         result = detect_image(upload_path)
 
         if result["detected"]:
-            result["annotated_image_url"] = (
-                f"/api/processed/{Path(result['annotated_image']).name}"
-            )
+            result["annotated_image_url"] = f"/api/processed/{Path(result['annotated_image']).name}"
 
-            result["crop_image_url"] = (
-                f"/api/processed/{Path(result['crop_image']).name}"
-            )
+            result["crop_image_url"] = f"/api/processed/{Path(result['crop_image']).name}"
 
             # Executa o OCR sobre o recorte gerado pelo YOLO.
             resultado_ocr = processar_etiqueta(result["crop_image"])
@@ -299,9 +327,7 @@ def detect():
         return jsonify(result), 200
 
     except Exception as error:
-        return jsonify({
-            "error": str(error)
-        }), 500
+        return jsonify({"error": str(error)}), 500
 
     finally:
         if upload_path.exists():
@@ -337,28 +363,30 @@ def detect_video():
             connection = get_connection()
             existente = connection.execute(
                 "SELECT id, created_at FROM processes WHERE video_hash = ? ORDER BY id DESC LIMIT 1",
-                (video_hash,)
+                (video_hash,),
             ).fetchone()
             connection.close()
             if existente:
-                return jsonify({
-                    "error": (f"Este vídeo já foi processado (processo #{existente['id']}). "
-                              "Envie novamente marcando a opção de reprocessar se quiser repetir."),
-                    "duplicate": True,
-                    "process_id": existente["id"],
-                }), 409
+                return jsonify(
+                    {
+                        "error": (
+                            f"Este vídeo já foi processado (processo #{existente['id']}). "
+                            "Envie novamente marcando a opção de reprocessar se quiser repetir."
+                        ),
+                        "duplicate": True,
+                        "process_id": existente["id"],
+                    }
+                ), 409
 
         detected_packages = detect_video_packages(upload_path)
 
         if not detected_packages:
-            return jsonify({
-                "error": "Nenhuma embalagem foi identificada no vídeo."
-            }), 422
+            return jsonify({"error": "Nenhuma embalagem foi identificada no vídeo."}), 422
 
         # Ordem de entrada na cena: define quem são as 3 primeiras embalagens.
         detected_packages = sorted(
             detected_packages,
-            key=lambda p: (p.get("first_frame", p.get("frame", 0)), p["track_id"])
+            key=lambda p: (p.get("first_frame", p.get("frame", 0)), p["track_id"]),
         )
 
         # 1) OCR de cada embalagem, isoladamente.
@@ -371,10 +399,12 @@ def detect_video():
             leituras.append(ocr)
 
         # 2) Gabarito deste processo, a partir das 3 primeiras embalagens válidas.
-        definicao = definir_gabarito([
-            {"chave": i, **{c: leituras[i].get(c) for c in CAMPOS_GABARITO}}
-            for i in range(len(leituras))
-        ])
+        definicao = definir_gabarito(
+            [
+                {"chave": i, **{c: leituras[i].get(c) for c in CAMPOS_GABARITO}}
+                for i in range(len(leituras))
+            ]
+        )
         referencias = set(definicao["referencias"])
 
         inspections = []
@@ -383,13 +413,11 @@ def detect_video():
         try:
             process_id = connection.execute(
                 "INSERT INTO processes (video_name, total_packages, video_hash) VALUES (?, ?, ?)",
-                (filename, len(detected_packages), video_hash)
+                (filename, len(detected_packages), video_hash),
             ).lastrowid
             gabarito = _inserir_gabarito(connection, process_id, definicao)
 
-            for sequence, (package, ocr) in enumerate(
-                zip(detected_packages, leituras), start=1
-            ):
+            for sequence, (package, ocr) in enumerate(zip(detected_packages, leituras), start=1):
                 crop_path = package["crop_image"]
 
                 # 3) Cada embalagem é comparada só com o gabarito do seu processo.
@@ -402,15 +430,12 @@ def detect_video():
                 ocr_errors = ocr.get("erros", []) + ocr.get("avisos", [])
 
                 crop_name = Path(crop_path).name
-                annotated_name = Path(
-                    package["annotated_image"]
-                ).name
+                annotated_name = Path(package["annotated_image"]).name
 
-                image_path = (
-                    f"video:{filename}#track:{package['track_id']}"
-                )
+                image_path = f"video:{filename}#track:{package['track_id']}"
 
-                cursor = connection.execute("""
+                cursor = connection.execute(
+                    """
                     INSERT INTO inspections (
                         product,
                         lot_read,
@@ -441,49 +466,53 @@ def detect_video():
                         NULL, NULL, ?, ?, ?, ?, ?, 1,
                         ?, ?, ?, ?, ?, ?, ?
                     )
-                """, (
-                    "Paracetamol 750mg",
-                    lot,
-                    _valor_esperado(gabarito, "lote"),
-                    expiry,
-                    _valor_esperado(gabarito, "validade"),
-                    ai_status,
-                    finding,
-                    image_path,
-                    manufacturing,
-                    _valor_esperado(gabarito, "fabricacao"),
-                    annotated_name,
-                    crop_name,
-                    json.dumps(ocr_errors, ensure_ascii=False),
-                    process_id,
-                    sequence,
-                    package["track_id"],
-                    package.get("frame"),
-                    package.get("timestamp_s"),
-                    package.get("quality_score"),
-                    1 if (sequence - 1) in referencias else 0,
-                ))
+                """,
+                    (
+                        "Paracetamol 750mg",
+                        lot,
+                        _valor_esperado(gabarito, "lote"),
+                        expiry,
+                        _valor_esperado(gabarito, "validade"),
+                        ai_status,
+                        finding,
+                        image_path,
+                        manufacturing,
+                        _valor_esperado(gabarito, "fabricacao"),
+                        annotated_name,
+                        crop_name,
+                        json.dumps(ocr_errors, ensure_ascii=False),
+                        process_id,
+                        sequence,
+                        package["track_id"],
+                        package.get("frame"),
+                        package.get("timestamp_s"),
+                        package.get("quality_score"),
+                        1 if (sequence - 1) in referencias else 0,
+                    ),
+                )
 
-                inspections.append({
-                    "id": cursor.lastrowid,
-                    "process_id": process_id,
-                    "sequence": sequence,
-                    "is_reference": (sequence - 1) in referencias,
-                    "track_id": package["track_id"],
-                    "lot_read": lot,
-                    "manufacturing_read": manufacturing,
-                    "expiry_read": expiry,
-                    "ai_status": ai_status,
-                    "ai_finding": finding,
-                    "confidence": package["confidence"],
-                    "quality_score": package.get("quality_score"),
-                    "frame": package.get("frame"),
-                    "timestamp_s": package.get("timestamp_s"),
-                    "ocr_readings": ocr.get("leituras", []),
-                    "ocr_warnings": ocr.get("avisos", []),
-                    "annotated_image": annotated_name,
-                    "crop_image": crop_name
-                })
+                inspections.append(
+                    {
+                        "id": cursor.lastrowid,
+                        "process_id": process_id,
+                        "sequence": sequence,
+                        "is_reference": (sequence - 1) in referencias,
+                        "track_id": package["track_id"],
+                        "lot_read": lot,
+                        "manufacturing_read": manufacturing,
+                        "expiry_read": expiry,
+                        "ai_status": ai_status,
+                        "ai_finding": finding,
+                        "confidence": package["confidence"],
+                        "quality_score": package.get("quality_score"),
+                        "frame": package.get("frame"),
+                        "timestamp_s": package.get("timestamp_s"),
+                        "ocr_readings": ocr.get("leituras", []),
+                        "ocr_warnings": ocr.get("avisos", []),
+                        "annotated_image": annotated_name,
+                        "crop_image": crop_name,
+                    }
+                )
 
             connection.commit()
 
@@ -494,18 +523,18 @@ def detect_video():
         finally:
             connection.close()
 
-        return jsonify({
-            "message": "Vídeo processado com sucesso",
-            "process_id": process_id,
-            "gabarito": _gabarito_publico(gabarito, inspections),
-            "total_inspecoes": len(inspections),
-            "inspections": inspections
-        }), 200
+        return jsonify(
+            {
+                "message": "Vídeo processado com sucesso",
+                "process_id": process_id,
+                "gabarito": _gabarito_publico(gabarito, inspections),
+                "total_inspecoes": len(inspections),
+                "inspections": inspections,
+            }
+        ), 200
 
     except Exception as error:
-        return jsonify({
-            "error": str(error)
-        }), 500
+        return jsonify({"error": str(error)}), 500
 
     finally:
         if upload_path.exists():
@@ -520,6 +549,7 @@ VALOR_PENDENTE = "Pendente"
 
 def _hash_arquivo(caminho):
     import hashlib
+
     h = hashlib.sha256()
     with open(caminho, "rb") as f:
         for bloco in iter(lambda: f.read(1024 * 1024), b""):
@@ -536,30 +566,45 @@ def _json(valor):
 
 
 def _registrar_evento(connection, gabarito_id, acao, anteriores, novos, observacao=None):
-    connection.execute("""
+    connection.execute(
+        """
         INSERT INTO gabarito_eventos (gabarito_id, acao, valores_anteriores, valores_novos, observacao)
         VALUES (?, ?, ?, ?, ?)
-    """, (gabarito_id, acao, _json(anteriores), _json(novos), observacao))
+    """,
+        (gabarito_id, acao, _json(anteriores), _json(novos), observacao),
+    )
 
 
 def _inserir_gabarito(connection, process_id, definicao):
     # As chaves das referências são índices na ordem de entrada; no banco
     # guardamos o número de sequência da embalagem (1, 2, 3...).
     leituras = [
-        {**{c: l[c] for c in CAMPOS_GABARITO}, "sequence": l["chave"] + 1}
-        for l in definicao["leituras_referencia"]
+        {**{c: leitura[c] for c in CAMPOS_GABARITO}, "sequence": leitura["chave"] + 1}
+        for leitura in definicao["leituras_referencia"]
     ]
-    gabarito_id = connection.execute("""
+    gabarito_id = connection.execute(
+        """
         INSERT INTO gabaritos (process_id, lote, fabricacao, validade, status, origem,
                                motivo, divergencias, leituras_referencia)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (
-        process_id, definicao["lote"], definicao["fabricacao"], definicao["validade"],
-        definicao["status"], definicao["origem"], definicao["motivo"],
-        _json(definicao["divergencias"]), _json(leituras),
-    )).lastrowid
+    """,
+        (
+            process_id,
+            definicao["lote"],
+            definicao["fabricacao"],
+            definicao["validade"],
+            definicao["status"],
+            definicao["origem"],
+            definicao["motivo"],
+            _json(definicao["divergencias"]),
+            _json(leituras),
+        ),
+    ).lastrowid
     _registrar_evento(
-        connection, gabarito_id, "Definição automática", None,
+        connection,
+        gabarito_id,
+        "Definição automática",
+        None,
         {c: definicao[c] for c in CAMPOS_GABARITO} | {"status": definicao["status"]},
         definicao["motivo"],
     )
@@ -593,10 +638,13 @@ def _gabarito_publico(gabarito, inspections=None):
 
 def _reclassificar_processo(connection, process_id, gabarito):
     """Reavalia as inspeções do processo ainda não avaliadas pelo operador."""
-    rows = connection.execute("""
+    rows = connection.execute(
+        """
         SELECT id, lot_read, manufacturing_read, expiry_read FROM inspections
         WHERE process_id = ? AND operator_status IS NULL
-    """, (process_id,)).fetchall()
+    """,
+        (process_id,),
+    ).fetchall()
     for row in rows:
         leitura = {
             "lote": row["lot_read"],
@@ -604,14 +652,22 @@ def _reclassificar_processo(connection, process_id, gabarito):
             "validade": row["expiry_read"],
         }
         status, finding = classificar(leitura, gabarito)
-        connection.execute("""
+        connection.execute(
+            """
             UPDATE inspections
             SET ai_status = ?, ai_finding = ?, expected_lot = ?,
                 expected_manufacturing = ?, expected_expiry = ?
             WHERE id = ?
-        """, (status, finding, _valor_esperado(gabarito, "lote"),
-              _valor_esperado(gabarito, "fabricacao"),
-              _valor_esperado(gabarito, "validade"), row["id"]))
+        """,
+            (
+                status,
+                finding,
+                _valor_esperado(gabarito, "lote"),
+                _valor_esperado(gabarito, "fabricacao"),
+                _valor_esperado(gabarito, "validade"),
+                row["id"],
+            ),
+        )
     return len(rows)
 
 
@@ -632,28 +688,35 @@ def list_processes():
 @app.route("/api/processes/<int:process_id>", methods=["GET"])
 def get_process(process_id):
     connection = get_connection()
-    process = connection.execute(
-        "SELECT * FROM processes WHERE id = ?", (process_id,)
-    ).fetchone()
+    process = connection.execute("SELECT * FROM processes WHERE id = ?", (process_id,)).fetchone()
     if process is None:
         connection.close()
         return jsonify({"error": "Processo não encontrado"}), 404
-    inspections = [dict(r) for r in connection.execute(
-        "SELECT * FROM inspections WHERE process_id = ? ORDER BY sequence", (process_id,)
-    ).fetchall()]
+    inspections = [
+        dict(r)
+        for r in connection.execute(
+            "SELECT * FROM inspections WHERE process_id = ? ORDER BY sequence", (process_id,)
+        ).fetchall()
+    ]
     gabarito = _carregar_gabarito(connection, process_id)
     eventos = []
     if gabarito:
-        eventos = [dict(r) for r in connection.execute(
-            "SELECT * FROM gabarito_eventos WHERE gabarito_id = ? ORDER BY id", (gabarito["id"],)
-        ).fetchall()]
+        eventos = [
+            dict(r)
+            for r in connection.execute(
+                "SELECT * FROM gabarito_eventos WHERE gabarito_id = ? ORDER BY id",
+                (gabarito["id"],),
+            ).fetchall()
+        ]
     connection.close()
-    return jsonify({
-        "process": dict(process),
-        "gabarito": _gabarito_publico(gabarito, inspections),
-        "gabarito_eventos": eventos,
-        "inspections": inspections,
-    }), 200
+    return jsonify(
+        {
+            "process": dict(process),
+            "gabarito": _gabarito_publico(gabarito, inspections),
+            "gabarito_eventos": eventos,
+            "inspections": inspections,
+        }
+    ), 200
 
 
 @app.route("/api/processes/<int:process_id>/gabarito", methods=["POST"])
@@ -675,20 +738,31 @@ def confirm_gabarito(process_id):
             return jsonify({"error": "Gabarito do processo não encontrado"}), 404
 
         anteriores = {c: gabarito[c] for c in CAMPOS_GABARITO} | {"status": gabarito["status"]}
-        acao = ("Confirmação manual" if gabarito["status"] == STATUS_PENDENTE
-                else "Correção manual")
+        acao = "Confirmação manual" if gabarito["status"] == STATUS_PENDENTE else "Correção manual"
         nota = (data.get("observacao") or "").strip() or None
 
-        connection.execute("""
+        connection.execute(
+            """
             UPDATE gabaritos
             SET lote = ?, fabricacao = ?, validade = ?, status = ?, origem = ?,
                 motivo = ?, confirmed_at = CURRENT_TIMESTAMP, confirmation_note = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (novos["lote"], novos["fabricacao"], novos["validade"], STATUS_DEFINIDO,
-              ORIGEM_MANUAL, f"{acao} pelo operador.", nota, gabarito["id"]))
-        _registrar_evento(connection, gabarito["id"], acao, anteriores,
-                          novos | {"status": STATUS_DEFINIDO}, nota)
+        """,
+            (
+                novos["lote"],
+                novos["fabricacao"],
+                novos["validade"],
+                STATUS_DEFINIDO,
+                ORIGEM_MANUAL,
+                f"{acao} pelo operador.",
+                nota,
+                gabarito["id"],
+            ),
+        )
+        _registrar_evento(
+            connection, gabarito["id"], acao, anteriores, novos | {"status": STATUS_DEFINIDO}, nota
+        )
 
         gabarito = _carregar_gabarito(connection, process_id)
         reavaliadas = _reclassificar_processo(connection, process_id, gabarito)
@@ -699,17 +773,20 @@ def confirm_gabarito(process_id):
     finally:
         connection.close()
 
-    return jsonify({
-        "message": f"{acao} registrada",
-        "gabarito": _gabarito_publico(gabarito),
-        "inspecoes_reavaliadas": reavaliadas,
-    }), 200
+    return jsonify(
+        {
+            "message": f"{acao} registrada",
+            "gabarito": _gabarito_publico(gabarito),
+            "inspecoes_reavaliadas": reavaliadas,
+        }
+    ), 200
 
 
 # Disponibiliza as imagens processadas pela API
 @app.route("/api/processed/<path:filename>", methods=["GET"])
 def get_processed_image(filename):
     return send_from_directory(PROCESSED_DIR, filename)
+
 
 # Consulta todas as inspeções
 @app.route("/api/inspections", methods=["GET"])
@@ -735,13 +812,12 @@ def create_inspection():
         return jsonify({"error": "Dados não enviados"}), 400
 
     if not data.get("product") or not data.get("ai_status"):
-        return jsonify({
-            "error": "Produto e classificação da IA são obrigatórios"
-        }), 400
+        return jsonify({"error": "Produto e classificação da IA são obrigatórios"}), 400
 
     connection = get_connection()
 
-    cursor = connection.execute("""
+    cursor = connection.execute(
+        """
         INSERT INTO inspections (
             product, lot_read, expected_lot, expiry_read, expected_expiry,
             ai_status, ai_finding, image_path, operator_status,
@@ -749,45 +825,65 @@ def create_inspection():
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                 CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE NULL END)
-    """, (
-        data.get("product"), data.get("lot_read"), data.get("expected_lot"),
-        data.get("expiry_read"), data.get("expected_expiry"),
-        data.get("ai_status"), data.get("ai_finding"), data.get("image_path"),
-        data.get("operator_status"), data.get("operator_action"),
-        data.get("operator_status")
-    ))
+    """,
+        (
+            data.get("product"),
+            data.get("lot_read"),
+            data.get("expected_lot"),
+            data.get("expiry_read"),
+            data.get("expected_expiry"),
+            data.get("ai_status"),
+            data.get("ai_finding"),
+            data.get("image_path"),
+            data.get("operator_status"),
+            data.get("operator_action"),
+            data.get("operator_status"),
+        ),
+    )
 
     inspection_id = cursor.lastrowid
     feedback_id = None
 
     # Quando houver correção, registra inspeção e feedback na mesma transação.
     if data.get("corrected_status"):
-        feedback_cursor = connection.execute("""
+        feedback_cursor = connection.execute(
+            """
             INSERT INTO feedbacks (
                 inspection_id, original_status, corrected_status,
                 corrected_lot, corrected_expiry, correction_note,
                 corrected_manufacturing
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            inspection_id, data.get("ai_status"), data.get("corrected_status"),
-            data.get("corrected_lot"), data.get("corrected_expiry"),
-            data.get("correction_note"), data.get("corrected_manufacturing")
-        ))
+        """,
+            (
+                inspection_id,
+                data.get("ai_status"),
+                data.get("corrected_status"),
+                data.get("corrected_lot"),
+                data.get("corrected_expiry"),
+                data.get("correction_note"),
+                data.get("corrected_manufacturing"),
+            ),
+        )
         feedback_id = feedback_cursor.lastrowid
-        connection.execute("""
+        connection.execute(
+            """
             UPDATE inspections
             SET operator_status = ?, operator_action = ?, reviewed_at = CURRENT_TIMESTAMP
             WHERE id = ?
-        """, (data.get("corrected_status"), "Corrigido pelo operador", inspection_id))
+        """,
+            (data.get("corrected_status"), "Corrigido pelo operador", inspection_id),
+        )
 
     connection.commit()
     connection.close()
 
-    return jsonify({
-        "message": "Inspeção registrada com sucesso",
-        "id": inspection_id,
-        "feedback_id": feedback_id
-    }), 201
+    return jsonify(
+        {
+            "message": "Inspeção registrada com sucesso",
+            "id": inspection_id,
+            "feedback_id": feedback_id,
+        }
+    ), 201
 
 
 # Consulta uma inspeção específica
@@ -795,9 +891,12 @@ def create_inspection():
 def get_inspection(inspection_id):
     connection = get_connection()
 
-    inspection = connection.execute("""
+    inspection = connection.execute(
+        """
         SELECT * FROM inspections WHERE id = ?
-    """, (inspection_id,)).fetchone()
+    """,
+        (inspection_id,),
+    ).fetchone()
 
     connection.close()
 
@@ -814,8 +913,7 @@ def confirm_inspection(inspection_id):
     connection = get_connection()
 
     inspection = connection.execute(
-        "SELECT id, ai_status, operator_status FROM inspections WHERE id = ?",
-        (inspection_id,)
+        "SELECT id, ai_status, operator_status FROM inspections WHERE id = ?", (inspection_id,)
     ).fetchone()
 
     if inspection is None:
@@ -831,50 +929,52 @@ def confirm_inspection(inspection_id):
         connection.close()
         return jsonify({"error": "Veredito do operador inválido"}), 400
 
-    connection.execute("""
+    connection.execute(
+        """
         UPDATE inspections
         SET operator_status = ?,
             operator_action = ?,
             reviewed_at = CURRENT_TIMESTAMP
         WHERE id = ?
-    """, (operator_status, "Resultado confirmado pelo operador", inspection_id))
+    """,
+        (operator_status, "Resultado confirmado pelo operador", inspection_id),
+    )
 
     connection.commit()
     connection.close()
 
-    return jsonify({
-        "message": "Inspeção confirmada com sucesso",
-        "inspection_id": inspection_id,
-        "operator_status": operator_status
-    }), 200
+    return jsonify(
+        {
+            "message": "Inspeção confirmada com sucesso",
+            "inspection_id": inspection_id,
+            "operator_status": operator_status,
+        }
+    ), 200
 
 
 # Registra a correção realizada pelo operador
-@app.route(
-    "/api/inspections/<int:inspection_id>/feedback",
-    methods=["POST"]
-)
+@app.route("/api/inspections/<int:inspection_id>/feedback", methods=["POST"])
 def create_feedback(inspection_id):
     data = request.get_json(silent=True)
 
     if not data or not data.get("corrected_status"):
-        return jsonify({
-            "error": "A classificação corrigida é obrigatória"
-        }), 400
+        return jsonify({"error": "A classificação corrigida é obrigatória"}), 400
 
     connection = get_connection()
 
-    inspection = connection.execute("""
+    inspection = connection.execute(
+        """
         SELECT * FROM inspections WHERE id = ?
-    """, (inspection_id,)).fetchone()
+    """,
+        (inspection_id,),
+    ).fetchone()
 
     if inspection is None:
         connection.close()
-        return jsonify({
-            "error": "Inspeção não encontrada"
-        }), 404
+        return jsonify({"error": "Inspeção não encontrada"}), 404
 
-    cursor = connection.execute("""
+    cursor = connection.execute(
+        """
         INSERT INTO feedbacks (
             inspection_id,
             original_status,
@@ -885,37 +985,40 @@ def create_feedback(inspection_id):
             corrected_manufacturing
         )
         VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (
-        inspection_id,
-        inspection["ai_status"],
-        data["corrected_status"],
-        data.get("corrected_lot"),
-        data.get("corrected_expiry"),
-        data.get("correction_note"),
-        data.get("corrected_manufacturing")
-    ))
+    """,
+        (
+            inspection_id,
+            inspection["ai_status"],
+            data["corrected_status"],
+            data.get("corrected_lot"),
+            data.get("corrected_expiry"),
+            data.get("correction_note"),
+            data.get("corrected_manufacturing"),
+        ),
+    )
 
-    connection.execute("""
+    connection.execute(
+        """
         UPDATE inspections
         SET operator_status = ?,
             operator_action = ?,
             reviewed_at = CURRENT_TIMESTAMP
         WHERE id = ?
-    """, (
-        data["corrected_status"],
-        "Corrigido pelo operador",
-        inspection_id
-    ))
+    """,
+        (data["corrected_status"], "Corrigido pelo operador", inspection_id),
+    )
 
     connection.commit()
     feedback_id = cursor.lastrowid
     connection.close()
 
-    return jsonify({
-        "message": "Correção registrada com sucesso",
-        "feedback_id": feedback_id,
-        "inspection_id": inspection_id
-    }), 201
+    return jsonify(
+        {
+            "message": "Correção registrada com sucesso",
+            "feedback_id": feedback_id,
+            "inspection_id": inspection_id,
+        }
+    ), 201
 
 
 # Consulta todos os feedbacks
@@ -965,17 +1068,15 @@ def get_stats():
 
     connection.close()
 
-    return jsonify({
-        "total": total,
-        "conformes": conformes,
-        "nao_conformes": nao_conformes,
-        "pendentes": pendentes
-    }), 200
+    return jsonify(
+        {
+            "total": total,
+            "conformes": conformes,
+            "nao_conformes": nao_conformes,
+            "pendentes": pendentes,
+        }
+    ), 200
 
 
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=5000,
-        debug=False
-    )
+    app.run(host="0.0.0.0", port=5000, debug=False)

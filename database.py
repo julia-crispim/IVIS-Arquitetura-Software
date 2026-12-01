@@ -114,7 +114,7 @@ def initialize_database():
     }
     for column, column_type in {
         "process_id": "INTEGER REFERENCES processes(id)",
-        "sequence": "INTEGER",          # ordem de entrada da embalagem no vídeo
+        "sequence": "INTEGER",  # ordem de entrada da embalagem no vídeo
         "track_id": "INTEGER",
         "selected_frame": "INTEGER",
         "selected_time_s": "REAL",
