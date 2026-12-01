@@ -1,7 +1,7 @@
 # 7. Aspectos transversais
 
 Aspectos que atravessam todas as camadas: observabilidade, tratamento de erros,
-transações, configuração e integração contínua. Os links usam `<<HASH_PR10>>`.
+transações, configuração e integração contínua. Os links usam `64359e0fdb8a84ba5e678528584e50a242f49a56`.
 
 ## 7.1 Observabilidade (PR 09)
 
@@ -22,9 +22,9 @@ resposta e aparece em todas as linhas de log da requisição.
         g.inicio = time.perf_counter()
 ```
 
-Evidência: [`observabilidade.py#L60-L90`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/observabilidade.py#L60-L90)
+Evidência: [`observabilidade.py#L60-L90`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/observabilidade.py#L60-L90)
 e o filtro que coloca o id em cada linha em
-[`#L25-L30`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/observabilidade.py#L25-L30).
+[`#L25-L30`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/observabilidade.py#L25-L30).
 
 ### Logs
 
@@ -42,22 +42,22 @@ detecção e o OCR, as duas etapas mais lentas.
             detected_packages = self._detectar(caminho_video)
 ```
 
-Evidência: [`observabilidade.py#L93-L109`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/observabilidade.py#L93-L109)
+Evidência: [`observabilidade.py#L93-L109`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/observabilidade.py#L93-L109)
 e o uso em
-[`servico_inspecao.py#L163-L164`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L163-L164)
-e [`#L177`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L177).
+[`servico_inspecao.py#L163-L164`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L163-L164)
+e [`#L177`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L177).
 
 ### Métricas e health check
 
 `Metricas` conta requisições por faixa de status (2xx, 4xx, 5xx), erros de servidor
 e tempo no ar. Os contadores ficam em memória e são zerados quando o backend
 reinicia
-([`observabilidade.py#L33-L54`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/observabilidade.py#L33-L54)).
+([`observabilidade.py#L33-L54`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/observabilidade.py#L33-L54)).
 
 `GET /api/health` testa o banco com `SELECT 1` e devolve as métricas: 200 com
 `"status": "online"` ou 503 com `"status": "degradado"` e
 `"database": "indisponivel"`
-([`app.py#L123-L154`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L123-L154)).
+([`app.py#L123-L154`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L123-L154)).
 
 **Limitação:** não há exportação para ferramentas externas (Prometheus, OpenTelemetry).
 Para um protótipo local, log no terminal e `/api/health` bastam.
@@ -87,7 +87,7 @@ Regras seguidas:
             upload_path.unlink()
 ```
 
-Evidência: [`app.py#L396-L402`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L396-L402).
+Evidência: [`app.py#L396-L402`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L396-L402).
 O `finally` apaga o vídeo enviado em qualquer caso.
 
 ## 7.3 Transações e recursos
@@ -106,11 +106,11 @@ transação: ou tudo é gravado, ou nada.
             connection.close()
 ```
 
-Evidência: [`servico_inspecao.py#L301-L308`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L301-L308).
+Evidência: [`servico_inspecao.py#L301-L308`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L301-L308).
 Testado por `test_facade_desfaz_gravacao_quando_falha`.
 
 No repositório, a conexão é aberta e fechada por um gerenciador de contexto
-([`repositorio.py#L23-L29`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/repositorio.py#L23-L29)).
+([`repositorio.py#L23-L29`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/repositorio.py#L23-L29)).
 
 ## 7.4 Configuração
 
@@ -124,7 +124,7 @@ No repositório, a conexão é aberta e fechada por um gerenciador de contexto
 DATABASE_PATH = Path(os.environ.get("IVIS_DB_PATH") or Path(__file__).parent / "ivis.db")
 ```
 
-Evidência: [`database.py#L5-L6`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/database.py#L5-L6)
+Evidência: [`database.py#L5-L6`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/database.py#L5-L6)
 
 Os caminhos no código são relativos ao próprio arquivo (`Path(__file__).parent`).
 Nenhum caminho absoluto da máquina e nenhuma credencial estão no repositório.
@@ -146,7 +146,7 @@ O GitHub Actions roda três jobs em todo Pull Request e push para a `main`:
 | Backend (testes) | instala `backend/requirements-dev.txt` e roda `pytest` |
 | Frontend | `npm ci`, ESLint (`--max-warnings 0`), Prettier `--check` e `npm run build` |
 
-Evidência: [`.github/workflows/ci.yml`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/.github/workflows/ci.yml).
+Evidência: [`.github/workflows/ci.yml`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/.github/workflows/ci.yml).
 O workflow só tem permissão de leitura (`contents: read`).
 
 Os testes usam sempre um banco temporário (`IVIS_DB_PATH`), nunca o `ivis.db` real.

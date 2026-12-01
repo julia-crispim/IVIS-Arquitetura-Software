@@ -1,8 +1,8 @@
 # 4. Princípios SOLID
 
 Este capítulo mostra onde cada princípio SOLID foi aplicado no backend, com o trecho de
-código e o link permanente. Os links "depois" usam `<<HASH_PR10>>` (merge do PR 10) e
-os links "antes" usam `<<HASH_PR09>>` (merge do PR 09, antes da refatoração).
+código e o link permanente. Os links "depois" usam `64359e0fdb8a84ba5e678528584e50a242f49a56` (merge do PR 10) e
+os links "antes" usam `f30ae63696efbc46978709643237f5e814d28a96` (merge do PR 09, antes da refatoração).
 
 Os princípios foram aplicados onde resolviam um problema real do código. Não foram
 criadas classes ou interfaces só para cumprir a lista.
@@ -14,8 +14,8 @@ criadas classes ou interfaces só para cumprir a lista.
 **Problema (antes):** as rotas de inspeção abriam a conexão, escreviam o SQL, faziam o
 `commit`, fechavam a conexão e ainda montavam a resposta HTTP. O SQL que grava a
 correção do operador aparecia em duas rotas
-([antes, `app.py#L616`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR09>>/backend/app.py#L616) e
-[`app.py#L743`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR09>>/backend/app.py#L743)).
+([antes, `app.py#L616`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/f30ae63696efbc46978709643237f5e814d28a96/backend/app.py#L616) e
+[`app.py#L743`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/f30ae63696efbc46978709643237f5e814d28a96/backend/app.py#L743)).
 
 **Solução (PR 10):** a rota só trata HTTP; o acesso a dados fica em
 `RepositorioInspecoes`.
@@ -29,8 +29,8 @@ correção do operador aparecia em duas rotas
     feedback_id = repositorio.registrar_feedback(inspection_id, inspection["ai_status"], data)
 ```
 
-Evidência: [`backend/app.py#L628-L648`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L628-L648) e
-[`backend/repositorio.py#L129-L166`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/repositorio.py#L129-L166)
+Evidência: [`backend/app.py#L628-L648`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L628-L648) e
+[`backend/repositorio.py#L129-L166`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/repositorio.py#L129-L166)
 
 Outras separações com o mesmo motivo:
 
@@ -60,9 +60,9 @@ class ExtracaoPorLinhas:
         return extrair_por_linhas(resultados)
 ```
 
-Evidência: [`backend/ocr_processor.py#L453-L473`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L453-L473)
+Evidência: [`backend/ocr_processor.py#L453-L473`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L453-L473)
 e a composição usada pelo sistema em
-[`backend/ocr_processor.py#L507-L508`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L507-L508).
+[`backend/ocr_processor.py#L507-L508`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L507-L508).
 
 O mesmo vale para o detector: outro modelo entra como outra classe que segue
 `DetectorEmbalagens` (PR 07).
@@ -88,9 +88,9 @@ class _DetectorFixo:
         return ResultadoDeteccao(deteccoes=list(self.deteccoes), imagem_anotada=anotada)
 ```
 
-Evidência: [`tests/test_adaptador_detector.py#L24-L32`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/tests/test_adaptador_detector.py#L24-L32)
+Evidência: [`tests/test_adaptador_detector.py#L24-L32`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/tests/test_adaptador_detector.py#L24-L32)
 e a implementação real em
-[`backend/yolo_detector.py#L61-L70`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/yolo_detector.py#L61-L70).
+[`backend/yolo_detector.py#L61-L70`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/yolo_detector.py#L61-L70).
 
 Na Strategy, `ExtracaoEmCadeia` também segue `EstrategiaExtracao` e pode ser usada
 em qualquer lugar onde uma estratégia simples é esperada.
@@ -102,10 +102,10 @@ em qualquer lugar onde uma estratégia simples é esperada.
 As interfaces são pequenas e feitas para quem as usa:
 
 - `EstrategiaExtracao`: um método, `extrair`
-  ([`backend/ocr_processor.py#L445-L450`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L445-L450)).
+  ([`backend/ocr_processor.py#L445-L450`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L445-L450)).
 - `DetectorEmbalagens`: só `detectar` (imagem) e `rastrear` (vídeo), nada do
   restante da API do ultralytics (treino, exportação, validação)
-  ([`backend/yolo_detector.py#L34-L39`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/yolo_detector.py#L34-L39)).
+  ([`backend/yolo_detector.py#L34-L39`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/yolo_detector.py#L34-L39)).
 
 ## 4.5 D — Inversão de dependência (DIP)
 
@@ -121,7 +121,7 @@ SQLite); nos testes recebe funções falsas.
         self._conectar = conectar or get_connection
 ```
 
-Evidência: [`backend/servico_inspecao.py#L140-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L140-L143)
+Evidência: [`backend/servico_inspecao.py#L140-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L140-L143)
 
 ```python
 def _facade(embalagens, leituras=None):
@@ -131,10 +131,10 @@ def _facade(embalagens, leituras=None):
     )
 ```
 
-Evidência: [`tests/test_facade_inspecao.py#L51-L55`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/tests/test_facade_inspecao.py#L51-L55)
+Evidência: [`tests/test_facade_inspecao.py#L51-L55`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/tests/test_facade_inspecao.py#L51-L55)
 
 O mesmo acontece em `RepositorioInspecoes(conectar=None)`
-([`backend/repositorio.py#L20-L21`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/repositorio.py#L20-L21)) e em
+([`backend/repositorio.py#L20-L21`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/repositorio.py#L20-L21)) e em
 `detect_video_packages(..., detector=None)`.
 
 **Resultado medido:** os 60 testes rodam sem ultralytics e sem easyocr instalados
