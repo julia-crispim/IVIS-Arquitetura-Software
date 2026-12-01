@@ -10,7 +10,7 @@ no navegador.
 | 2 | [Containers](../diagrams/c4-2-containers.md) | Quais são as partes executáveis e como conversam? |
 | 3 | [Componentes](../diagrams/c4-3-componentes.md) | Como a API está organizada por dentro? |
 
-Os links de evidência usam `<<HASH_PR10>>`, o commit de merge do PR 10.
+Os links de evidência usam `64359e0fdb8a84ba5e678528584e50a242f49a56`, o commit de merge do PR 10.
 
 ## 3.1 Estilo arquitetural
 
@@ -41,7 +41,7 @@ outro processo no futuro.
 
 | Container | Tecnologia | Observação |
 |---|---|---|
-| Frontend | React + Vite | Chama a API na porta 5000 do mesmo host ([`src/App.jsx#L91`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/src/App.jsx#L91)). |
+| Frontend | React + Vite | Chama a API na porta 5000 do mesmo host ([`src/App.jsx#L91`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/src/App.jsx#L91)). |
 | API | Flask | Sobe sem carregar o YOLO nem o EasyOCR; eles são carregados na primeira utilização. |
 | Banco | SQLite | Caminho configurável por `IVIS_DB_PATH` (testes usam banco temporário). |
 | Modelo | `best_v3.pt` | Só leitura; não é retreinado neste trabalho. |
@@ -51,7 +51,7 @@ outro processo no futuro.
 DATABASE_PATH = Path(os.environ.get("IVIS_DB_PATH") or Path(__file__).parent / "ivis.db")
 ```
 
-Evidência: [`backend/database.py#L5-L6`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/database.py#L5-L6)
+Evidência: [`backend/database.py#L5-L6`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/database.py#L5-L6)
 
 ## 3.3 Componentes da API (C4 nível 3)
 
@@ -68,10 +68,10 @@ em códigos HTTP (200, 409, 422, 500). O arquivo enviado é sempre apagado no `f
         return jsonify({"message": "Vídeo processado com sucesso", **resultado}), 200
 ```
 
-Evidência: [`backend/app.py#L354-L402`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L354-L402)
+Evidência: [`backend/app.py#L354-L402`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L354-L402)
 
 As rotas de inspeções e feedbacks usam um único `RepositorioInspecoes`
-([`backend/app.py#L109`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L109)).
+([`backend/app.py#L109`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L109)).
 
 ### Facade: fluxo de inspeção de vídeo
 
@@ -82,7 +82,7 @@ As rotas de inspeções e feedbacks usam um único `RepositorioInspecoes`
         self._conectar = conectar or get_connection
 ```
 
-Evidência: [`backend/servico_inspecao.py#L134-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L134-L143)
+Evidência: [`backend/servico_inspecao.py#L134-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L134-L143)
 
 ### Adapter: detector
 
@@ -91,7 +91,7 @@ class DetectorEmbalagens(Protocol):
     """Interface que o IVIS espera de qualquer detector de embalagens."""
 ```
 
-Evidência: [`backend/yolo_detector.py#L34-L50`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/yolo_detector.py#L34-L50)
+Evidência: [`backend/yolo_detector.py#L34-L50`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/yolo_detector.py#L34-L50)
 
 ### Strategy: extração do OCR
 
@@ -100,12 +100,12 @@ Evidência: [`backend/yolo_detector.py#L34-L50`](https://github.com/julia-crispi
 EXTRACAO_PADRAO: EstrategiaExtracao = ExtracaoEmCadeia([ExtracaoPorLinhas(), ExtracaoCartucho()])
 ```
 
-Evidência: [`backend/ocr_processor.py#L445-L450`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L445-L450)
-e [`backend/ocr_processor.py#L507-L508`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L507-L508)
+Evidência: [`backend/ocr_processor.py#L445-L450`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L445-L450)
+e [`backend/ocr_processor.py#L507-L508`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L507-L508)
 
 ### Repository: acesso a dados
 
-Evidência: [`backend/repositorio.py#L17-L29`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/repositorio.py#L17-L29)
+Evidência: [`backend/repositorio.py#L17-L29`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/repositorio.py#L17-L29)
 
 Os padrões são detalhados em [6-gof.md](6-gof.md) e os princípios em
 [4-solid.md](4-solid.md).

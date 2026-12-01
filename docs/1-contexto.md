@@ -50,10 +50,10 @@ o valor correto. Nenhum valor é escolhido por maioria ou ao acaso.
             resultado["divergencias"].append(
 ```
 
-Evidência: [`backend/gabarito.py#L81-L86`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/gabarito.py#L81-L86)
+Evidência: [`backend/gabarito.py#L81-L86`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/gabarito.py#L81-L86)
 
 Cada embalagem é comparada só com o gabarito do seu processo
-([`backend/gabarito.py#L102-L123`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/gabarito.py#L102-L123)).
+([`backend/gabarito.py#L102-L123`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/gabarito.py#L102-L123)).
 Enquanto o gabarito está pendente, as embalagens ficam como "Aguardando gabarito".
 
 ## 1.6 Fluxo de uma inspeção de vídeo
@@ -84,12 +84,12 @@ Enquanto o gabarito está pendente, as embalagens ficam como "Aguardando gabarit
 | Qualidade | Ruff (Python), ESLint e Prettier (JavaScript), pytest, GitHub Actions |
 
 O frontend chama a API na porta 5000 do mesmo host
-([`src/App.jsx#L91`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/src/App.jsx#L91)).
+([`src/App.jsx#L91`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/src/App.jsx#L91)).
 
 ## 1.8 Dados
 
 O banco tem cinco tabelas
-([`backend/database.py#L22-L103`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/database.py#L22-L103)):
+([`backend/database.py#L22-L103`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/database.py#L22-L103)):
 
 | Tabela | Conteúdo |
 |---|---|

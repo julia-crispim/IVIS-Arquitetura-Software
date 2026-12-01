@@ -4,7 +4,7 @@ Os atributos foram escolhidos a partir das características do modelo de qualida
 produto da ISO/IEC 25010 que mais pesam para o IVIS. Para cada um há um cenário
 mensurável, a decisão tomada no código e a evidência (trecho e link permanente).
 
-Os links usam `<<HASH_PR10>>`, o commit de merge do PR 10 na `main`, em que todo o
+Os links usam `64359e0fdb8a84ba5e678528584e50a242f49a56`, o commit de merge do PR 10 na `main`, em que todo o
 código citado já está integrado.
 
 ## 2.1 Resumo
@@ -31,11 +31,11 @@ def classificar(leitura: dict, gabarito: dict | None) -> tuple[str, str]:
         return STATUS_AGUARDANDO, "Gabarito do processo pendente de confirmação pelo operador"
 ```
 
-Evidência: [`backend/gabarito.py#L102-L105`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/gabarito.py#L102-L105)
+Evidência: [`backend/gabarito.py#L102-L105`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/gabarito.py#L102-L105)
 
 O valor lido também é normalizado antes da comparação (acentos, espaços, prefixo "L"
 do lote, ano com 2 ou 4 dígitos), para que "L2602347" e "2602347" sejam o mesmo lote
-([`backend/gabarito.py#L32-L44`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/gabarito.py#L32-L44)).
+([`backend/gabarito.py#L32-L44`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/gabarito.py#L32-L44)).
 O teste de regressão compara essas funções com a saída do código original.
 
 ## 2.3 Confiabilidade: tudo ou nada na gravação
@@ -53,7 +53,7 @@ no banco antes e depois da falha é o mesmo (teste
             raise
 ```
 
-Evidência: [`backend/servico_inspecao.py#L301-L305`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L301-L305)
+Evidência: [`backend/servico_inspecao.py#L301-L305`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L301-L305)
 
 **Cenário:** o operador envia o mesmo vídeo duas vezes. **Resposta esperada:** 409 e
 nenhuma inspeção duplicada, a não ser que ele marque "reprocessar".
@@ -63,14 +63,14 @@ nenhuma inspeção duplicada, a não ser que ele marque "reprocessar".
         if not reprocessar:
 ```
 
-Evidência: [`backend/servico_inspecao.py#L152-L161`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L152-L161)
+Evidência: [`backend/servico_inspecao.py#L152-L161`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L152-L161)
 
 Resultado medido com o vídeo real da linha (PR 08 e PR 10): primeiro envio 200,
 segundo envio 409, envio com reprocessar 200.
 
 **Cenário:** o banco fica inacessível. **Resposta esperada:** `/api/health` responde
 503 com `"database": "indisponivel"` em vez de "online"
-([`backend/app.py#L123-L154`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L123-L154)).
+([`backend/app.py#L123-L154`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L123-L154)).
 
 ## 2.4 Manutenibilidade
 
@@ -97,7 +97,7 @@ class InspecaoVideoFacade:
     def __init__(self, detectar_embalagens=None, ler_embalagem=None, conectar=None):
 ```
 
-Evidência: [`backend/servico_inspecao.py#L134-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L134-L143)
+Evidência: [`backend/servico_inspecao.py#L134-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L134-L143)
 
 **Testabilidade.** Como as dependências podem ser trocadas no construtor, o fluxo
 inteiro é testado sem YOLO e sem EasyOCR. Medidas reais (2026-11-30):
@@ -112,7 +112,7 @@ inteiro é testado sem YOLO e sem EasyOCR. Medidas reais (2026-11-30):
 
 Os testes e a análise estática rodam no GitHub Actions em todo Pull Request para a
 `main`
-([`.github/workflows/ci.yml`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/.github/workflows/ci.yml)).
+([`.github/workflows/ci.yml`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/.github/workflows/ci.yml)).
 
 ## 2.5 Eficiência de desempenho
 
@@ -129,7 +129,7 @@ registra no log a duração de cada etapa (PR 09):
             detected_packages = self._detectar(caminho_video)
 ```
 
-Evidência: [`backend/servico_inspecao.py#L163-L164`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L163-L164)
+Evidência: [`backend/servico_inspecao.py#L163-L164`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L163-L164)
 
 Outras decisões: os modelos (YOLO e EasyOCR) são carregados só na primeira utilização,
 e não no import (o backend sobe e os testes rodam sem carregá-los).
@@ -151,7 +151,7 @@ de `uploads/` e apagado ao final.
     upload_path = UPLOAD_DIR / f"{uuid4().hex}_{filename}"
 ```
 
-Evidência: [`backend/app.py#L364-L371`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L364-L371)
+Evidência: [`backend/app.py#L364-L371`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L364-L371)
 
 Também: todo SQL usa parâmetros (`?`), nunca concatenação de valores enviados pelo
 usuário; o repositório não contém credenciais. **Limitação conhecida:** não há
@@ -169,7 +169,7 @@ autenticação, e o CORS está liberado, o que é aceitável só para uso local 
 
 Cada requisição recebe um `X-Request-ID`, registrado em todas as linhas de log da
 requisição, com status e duração
-([`backend/observabilidade.py#L60-L90`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/observabilidade.py#L60-L90)).
+([`backend/observabilidade.py#L60-L90`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/observabilidade.py#L60-L90)).
 Detalhes em [7-transversal.md](7-transversal.md).
 
 ## 2.9 Trade-offs

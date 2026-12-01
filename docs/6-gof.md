@@ -2,7 +2,7 @@
 
 Três padrões do catálogo GoF foram aplicados, cada um para resolver um problema real
 do código. A descrição de cada padrão segue o Refactoring Guru
-(<https://refactoring.guru/pt-br/design-patterns>). Os links usam `<<HASH_PR10>>`.
+(<https://refactoring.guru/pt-br/design-patterns>). Os links usam `64359e0fdb8a84ba5e678528584e50a242f49a56`.
 
 | Padrão | Categoria | Onde | PR | Problema resolvido |
 |---|---|---|---|---|
@@ -41,9 +41,9 @@ class EstrategiaExtracao(Protocol):
 ```
 
 Evidência: interface em
-[`ocr_processor.py#L445-L450`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L445-L450),
+[`ocr_processor.py#L445-L450`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L445-L450),
 estratégias concretas em
-[`#L453-L500`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L453-L500).
+[`#L453-L500`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L453-L500).
 
 A estratégia usada pelo sistema combina as duas: linhas primeiro, cartucho só para
 preencher campos vazios. O resultado é o mesmo do código original.
@@ -52,9 +52,9 @@ preencher campos vazios. O resultado é o mesmo do código original.
 EXTRACAO_PADRAO: EstrategiaExtracao = ExtracaoEmCadeia([ExtracaoPorLinhas(), ExtracaoCartucho()])
 ```
 
-Evidência: [`ocr_processor.py#L507-L508`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L507-L508)
+Evidência: [`ocr_processor.py#L507-L508`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L507-L508)
 e o uso no contexto em
-[`#L538`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/ocr_processor.py#L538).
+[`#L538`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/ocr_processor.py#L538).
 
 **Testes:** `tests/test_estrategia_extracao.py` compara a estratégia padrão com a saída
 do código original nos mesmos textos de OCR.
@@ -91,9 +91,9 @@ class DetectorEmbalagens(Protocol):
 ```
 
 Evidência: interface em
-[`yolo_detector.py#L34-L39`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/yolo_detector.py#L34-L39),
+[`yolo_detector.py#L34-L39`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/yolo_detector.py#L34-L39),
 adaptador em
-[`#L42-L92`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/yolo_detector.py#L42-L92).
+[`#L42-L92`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/yolo_detector.py#L42-L92).
 
 ```python
     def detectar(self, imagem, conf: float) -> ResultadoDeteccao:
@@ -104,7 +104,7 @@ adaptador em
 ```
 
 O cliente recebe o detector como parâmetro opcional; sem ele, usa o YOLO do projeto
-([`yolo_detector.py#L98-L103`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/yolo_detector.py#L98-L103)).
+([`yolo_detector.py#L98-L103`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/yolo_detector.py#L98-L103)).
 
 **Testes:** `tests/test_adaptador_detector.py` usa um detector falso com a mesma
 interface. O modelo `best_v3.pt` e os parâmetros de inferência não foram alterados.
@@ -138,14 +138,14 @@ resultado em HTTP.
 ```
 
 Evidência: Facade em
-[`servico_inspecao.py#L134-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L134-L143),
+[`servico_inspecao.py#L134-L143`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L134-L143),
 uso pela rota em
-[`app.py#L376-L379`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L376-L379).
+[`app.py#L376-L379`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L376-L379).
 
 Situações de negócio viram exceções com nome do domínio
-([`servico_inspecao.py#L122-L131`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L122-L131)),
+([`servico_inspecao.py#L122-L131`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L122-L131)),
 e a rota as traduz em 409 e 422
-([`app.py#L381-L394`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L381-L394)).
+([`app.py#L381-L394`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L381-L394)).
 
 **Testes:** `tests/test_facade_inspecao.py` roda o fluxo inteiro com detector e
 leitor falsos e um banco temporário. O vídeo real deu as mesmas respostas antes e

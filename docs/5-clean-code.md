@@ -1,8 +1,8 @@
 # 5. Clean Code
 
 Práticas de código limpo aplicadas no backend, cada uma com o problema encontrado,
-a mudança e a evidência. Links "depois" usam `<<HASH_PR10>>`; links "antes" usam
-`<<HASH_PR09>>`.
+a mudança e a evidência. Links "depois" usam `64359e0fdb8a84ba5e678528584e50a242f49a56`; links "antes" usam
+`f30ae63696efbc46978709643237f5e814d28a96`.
 
 ## 5.1 Não se repita (DRY)
 
@@ -10,8 +10,8 @@ a mudança e a evidência. Links "depois" usam `<<HASH_PR10>>`; links "antes" us
 
 **Antes:** a remoção de acentos e a regra do prefixo "L" do lote existiam em
 `gabarito.py` e de novo em `servico_inspecao.py`
-([`gabarito.py#L31-L45`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR09>>/backend/gabarito.py#L31-L45),
-[`servico_inspecao.py#L32-L43`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR09>>/backend/servico_inspecao.py#L32-L43)).
+([`gabarito.py#L31-L45`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/f30ae63696efbc46978709643237f5e814d28a96/backend/gabarito.py#L31-L45),
+[`servico_inspecao.py#L32-L43`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/f30ae63696efbc46978709643237f5e814d28a96/backend/servico_inspecao.py#L32-L43)).
 Uma mudança na regra precisava ser feita nos dois lugares.
 
 **Depois:** uma única implementação, usada pelos dois módulos.
@@ -24,20 +24,20 @@ def sem_prefixo_lote(texto: str) -> str:
     return texto
 ```
 
-Evidência: [`backend/texto.py#L12-L31`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/texto.py#L12-L31)
+Evidência: [`backend/texto.py#L12-L31`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/texto.py#L12-L31)
 
 ### Leitura de imagem
 
 **Antes:** `ler_imagem` em `yolo_detector.py` e `_ler_imagem` em
 `ocr_processor.py`, com o mesmo código.
 **Depois:** um único módulo
-([`backend/imagens.py#L16-L32`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/imagens.py#L16-L32)).
+([`backend/imagens.py#L16-L32`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/imagens.py#L16-L32)).
 
 ### Gravação da correção do operador
 
 **Antes:** o mesmo `INSERT INTO feedbacks` + `UPDATE inspections` em duas rotas.
 **Depois:** um único método privado do repositório
-([`backend/repositorio.py#L138-L166`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/repositorio.py#L138-L166)).
+([`backend/repositorio.py#L138-L166`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/repositorio.py#L138-L166)).
 
 ## 5.2 Recursos sempre liberados
 
@@ -58,7 +58,7 @@ com exceção.
             connection.close()
 ```
 
-Evidência: [`backend/repositorio.py#L23-L29`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/repositorio.py#L23-L29)
+Evidência: [`backend/repositorio.py#L23-L29`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/repositorio.py#L23-L29)
 
 ## 5.3 Nomes que revelam a intenção
 
@@ -74,19 +74,19 @@ CANDIDATE_MIN_CONF = 0.50  # mínima para um quadro virar candidato a melhor cap
 MAX_AREA_RATIO = 0.40  # caixa acima disso é tratada como fundo
 ```
 
-Evidência: [`backend/yolo_detector.py#L110-L113`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/yolo_detector.py#L110-L113)
+Evidência: [`backend/yolo_detector.py#L110-L113`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/yolo_detector.py#L110-L113)
 
 - Exceções com nome de domínio em vez de códigos de retorno: `VideoJaProcessado` e
   `NenhumaEmbalagemEncontrada`
-  ([`backend/servico_inspecao.py#L122-L131`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L122-L131)).
+  ([`backend/servico_inspecao.py#L122-L131`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L122-L131)).
 
 ## 5.4 Funções pequenas e com um só nível de abstração
 
 A rota de vídeo ficou com validação, uma chamada e tradução de exceções em HTTP; o
 fluxo de detecção, OCR, gabarito e gravação ficou na Facade
-([`backend/app.py#L354-L402`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L354-L402)). As rotas de inspeções
+([`backend/app.py#L354-L402`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L354-L402)). As rotas de inspeções
 e feedbacks ficaram curtas: validam, chamam o repositório e respondem
-([`backend/app.py#L561-L660`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/app.py#L561-L660)).
+([`backend/app.py#L561-L660`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/app.py#L561-L660)).
 
 ## 5.5 Comentários que explicam o porquê
 
@@ -97,7 +97,7 @@ Os comentários mantidos explicam decisões que o código não mostra, por exemp
         # Só reprocessa se o operador pedir explicitamente (reprocessar=1).
 ```
 
-Evidência: [`backend/servico_inspecao.py#L150-L151`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/<<HASH_PR10>>/backend/servico_inspecao.py#L150-L151)
+Evidência: [`backend/servico_inspecao.py#L150-L151`](https://github.com/julia-crispim/IVIS-Arquitetura-Software/blob/64359e0fdb8a84ba5e678528584e50a242f49a56/backend/servico_inspecao.py#L150-L151)
 
 ## 5.6 Padronização automática
 
