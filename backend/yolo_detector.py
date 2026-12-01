@@ -1,9 +1,12 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Protocol
 from uuid import uuid4
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
 BASE_DIR = Path(__file__).parent
 MODEL_PATH = BASE_DIR / "models" / "best_v3.pt"
@@ -11,10 +14,93 @@ OUTPUT_DIR = BASE_DIR / "processed"
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-if not MODEL_PATH.exists():
-    raise FileNotFoundError(f"Modelo YOLO não encontrado: {MODEL_PATH}")
 
-model = YOLO(str(MODEL_PATH))
+@dataclass(frozen=True)
+class Deteccao:
+    """Uma caixa detectada, no formato usado pelo restante do IVIS."""
+
+    caixa: tuple[float, float, float, float]  # x1, y1, x2, y2 em pixels
+    confianca: float
+    track_id: int | None = None
+
+
+@dataclass(frozen=True)
+class ResultadoDeteccao:
+    deteccoes: list[Deteccao]
+    imagem_anotada: Any = None  # quadro com todas as caixas desenhadas
+
+
+class DetectorEmbalagens(Protocol):
+    """Interface que o IVIS espera de qualquer detector de embalagens."""
+
+    def detectar(self, imagem, conf: float) -> ResultadoDeteccao: ...
+
+    def rastrear(self, quadro, conf: float, imgsz: int, reiniciar: bool) -> list[Deteccao]: ...
+
+
+class AdaptadorYolo:
+    """Adapter: traduz a API do ultralytics (Results/Boxes) para DetectorEmbalagens.
+
+    O modelo é carregado na primeira chamada, e não no import do módulo.
+    """
+
+    def __init__(self, caminho_modelo: Path = MODEL_PATH):
+        self.caminho_modelo = Path(caminho_modelo)
+        self._modelo = None
+
+    def _obter_modelo(self):
+        if self._modelo is None:
+            if not self.caminho_modelo.exists():
+                raise FileNotFoundError(f"Modelo YOLO não encontrado: {self.caminho_modelo}")
+            from ultralytics import YOLO
+
+            self._modelo = YOLO(str(self.caminho_modelo))
+        return self._modelo
+
+    def detectar(self, imagem, conf: float) -> ResultadoDeteccao:
+        resultado = self._obter_modelo().predict(source=imagem, conf=conf, verbose=False)[0]
+        boxes = resultado.boxes
+        if boxes is None or len(boxes) == 0:
+            return ResultadoDeteccao(deteccoes=[])
+        deteccoes = [
+            Deteccao(caixa=tuple(float(v) for v in caixa), confianca=float(c))
+            for caixa, c in zip(boxes.xyxy.cpu().numpy(), boxes.conf.cpu().numpy())
+        ]
+        return ResultadoDeteccao(deteccoes=deteccoes, imagem_anotada=resultado.plot())
+
+    def rastrear(self, quadro, conf: float, imgsz: int, reiniciar: bool) -> list[Deteccao]:
+        # persist=False recria o rastreador: cada vídeo começa sem IDs/estado do anterior.
+        resultados = self._obter_modelo().track(
+            source=quadro,
+            persist=not reiniciar,
+            tracker="bytetrack.yaml",
+            conf=conf,
+            imgsz=imgsz,
+            verbose=False,
+        )
+        if not resultados:
+            return []
+        boxes = resultados[0].boxes
+        if boxes is None or len(boxes) == 0 or boxes.id is None:
+            return []
+        return [
+            Deteccao(caixa=tuple(float(v) for v in caixa), confianca=float(c), track_id=int(t))
+            for t, caixa, c in zip(
+                boxes.id.int().cpu().tolist(), boxes.xyxy.cpu().numpy(), boxes.conf.cpu().numpy()
+            )
+        ]
+
+
+_detector_padrao: DetectorEmbalagens | None = None
+
+
+def obter_detector() -> DetectorEmbalagens:
+    """Detector usado quando nenhum outro é informado (YOLO do projeto)."""
+    global _detector_padrao
+    if _detector_padrao is None:
+        _detector_padrao = AdaptadorYolo()
+    return _detector_padrao
+
 
 # Parâmetros de inferência (validados com tools/diagnostico_yolo.py em 2026-11-25).
 # - Embalagens reais inteiras: confiança 0,75–0,92 e área de 3–18% do quadro.
@@ -189,7 +275,7 @@ def ler_imagem(caminho, flags=cv2.IMREAD_COLOR):
     return cv2.imdecode(dados, flags)
 
 
-def detect_image(image_path):
+def detect_image(image_path, detector: DetectorEmbalagens | None = None):
     """Mantém a detecção de imagem individual para compatibilidade."""
     image_path = Path(image_path)
 
@@ -201,10 +287,9 @@ def detect_image(image_path):
     if image is None:
         raise ValueError("Não foi possível abrir a imagem.")
 
-    results = model.predict(source=image, conf=0.25, verbose=False)
-    result = results[0]
+    resultado = (detector or obter_detector()).detectar(image, conf=0.25)
 
-    if result.boxes is None or len(result.boxes) == 0:
+    if not resultado.deteccoes:
         return {
             "detected": False,
             "message": "Nenhuma etiqueta foi identificada.",
@@ -214,9 +299,9 @@ def detect_image(image_path):
             "crop_image": None,
         }
 
-    best_index = int(result.boxes.conf.argmax())
-    box = result.boxes.xyxy[best_index].cpu().numpy()
-    confidence = float(result.boxes.conf[best_index].cpu().item())
+    melhor = max(resultado.deteccoes, key=lambda d: d.confianca)
+    box = melhor.caixa
+    confidence = melhor.confianca
 
     x1, y1, x2, y2 = map(int, box)
     height, width = image.shape[:2]
@@ -239,7 +324,7 @@ def detect_image(image_path):
     annotated_path = OUTPUT_DIR / f"detecao_{unique_id}.jpg"
 
     _salvar_imagem(crop_path, crop)
-    _salvar_imagem(annotated_path, result.plot())
+    _salvar_imagem(annotated_path, resultado.imagem_anotada)
 
     return {
         "detected": True,
@@ -352,7 +437,7 @@ def _avaliar_quadro(frame, box, confidence):
     }
 
 
-def detect_video_packages(video_path, sample_fps=5):
+def detect_video_packages(video_path, sample_fps=5, detector: DetectorEmbalagens | None = None):
     """
     Seleciona o melhor quadro de cada embalagem individualmente.
     Cada track_id possui sua própria captura e pontuação.
@@ -366,6 +451,7 @@ def detect_video_packages(video_path, sample_fps=5):
     if sample_fps <= 0:
         raise ValueError("sample_fps precisa ser maior que zero.")
 
+    detector = detector or obter_detector()
     capture = cv2.VideoCapture(str(video_path))
 
     if not capture.isOpened():
@@ -391,40 +477,20 @@ def detect_video_packages(video_path, sample_fps=5):
             if current_frame % frame_step != 0:
                 continue
 
-            # persist=False no primeiro quadro recria o rastreador: cada vídeo
-            # começa sem IDs/estado do vídeo anterior.
-            results = model.track(
-                source=frame,
-                persist=not primeiro_quadro,
-                tracker="bytetrack.yaml",
-                conf=TRACK_CONF,
-                imgsz=INFER_IMGSZ,
-                verbose=False,
+            deteccoes = detector.rastrear(
+                frame, conf=TRACK_CONF, imgsz=INFER_IMGSZ, reiniciar=primeiro_quadro
             )
             primeiro_quadro = False
 
-            if not results:
+            if not deteccoes:
                 continue
-
-            result = results[0]
-            boxes = result.boxes
-
-            if boxes is None or len(boxes) == 0:
-                continue
-
-            if boxes.id is None:
-                continue
-
-            track_ids = boxes.id.int().cpu().tolist()
-            coordinates = boxes.xyxy.cpu().numpy()
-            confidences = boxes.conf.cpu().numpy()
 
             # Quadro original comprimido; a anotação é feita depois, só com a
             # caixa da embalagem escolhida (sem caixas de outras embalagens).
             frame_jpg = None
 
-            for track_id, box, confidence in zip(track_ids, coordinates, confidences):
-                track_id = int(track_id)
+            for deteccao in deteccoes:
+                track_id, box, confidence = deteccao.track_id, deteccao.caixa, deteccao.confianca
 
                 # Cada embalagem recebe seu próprio histórico, inclusive dos
                 # quadros em que ainda está parcial (usado para unir trechos).

@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import cv2
-import easyocr
 import numpy as np
 
 _reader = None
@@ -22,6 +21,8 @@ def obter_leitor():
     """Cria o leitor apenas na primeira inspeção."""
     global _reader
     if _reader is None:
+        import easyocr  # import pesado (torch): só quando o OCR é usado
+
         _reader = easyocr.Reader(["pt", "en"], gpu=False)
     return _reader
 
