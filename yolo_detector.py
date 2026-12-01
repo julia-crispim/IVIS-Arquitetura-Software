@@ -1,11 +1,9 @@
-
 from pathlib import Path
 from uuid import uuid4
 
 import cv2
 import numpy as np
 from ultralytics import YOLO
-
 
 BASE_DIR = Path(__file__).parent
 MODEL_PATH = BASE_DIR / "models" / "best_v3.pt"
@@ -22,43 +20,43 @@ model = YOLO(str(MODEL_PATH))
 # - Embalagens reais inteiras: confiança 0,75–0,92 e área de 3–18% do quadro.
 # - Falsos positivos em quadros vazios (fundo): caixas de 57–89% da área,
 #   sempre com confiança <= 0,48.
-INFER_IMGSZ = 512          # mesma resolução do treino (train_args.imgsz)
-TRACK_CONF = 0.10          # baixa: o ByteTrack usa caixas fracas para associar
+INFER_IMGSZ = 512  # mesma resolução do treino (train_args.imgsz)
+TRACK_CONF = 0.10  # baixa: o ByteTrack usa caixas fracas para associar
 CANDIDATE_MIN_CONF = 0.50  # mínima para um quadro virar candidato a melhor captura
-MAX_AREA_RATIO = 0.40      # caixa acima disso é tratada como fundo
+MAX_AREA_RATIO = 0.40  # caixa acima disso é tratada como fundo
 
 # Rastreamento (etapa 2). O ByteTrack às vezes troca o ID de uma mesma
 # embalagem após 1–2 quadros sem detecção (ex.: vídeo 22.39.13, #20 -> #21).
 # Trechos que não coexistem, separados por pouco tempo e com posição contínua
 # são unidos em uma única embalagem.
-MERGE_MAX_GAP_S = 0.6      # maior intervalo sem detecção entre dois trechos
-MERGE_MAX_DIST = 0.6       # distância máxima, em larguras de caixa
-MIN_TRACK_HITS = 3         # aparições mínimas para gerar uma inspeção
+MERGE_MAX_GAP_S = 0.6  # maior intervalo sem detecção entre dois trechos
+MERGE_MAX_DIST = 0.6  # distância máxima, em larguras de caixa
+MIN_TRACK_HITS = 3  # aparições mínimas para gerar uma inspeção
 
 # Seleção do melhor quadro (etapa 3). Medições em 2026-11-25 mostraram que a
 # nitidez da caixa inteira passa de 250 em todos os quadros (nota sempre 1,0)
 # e que caixas parciais (só parte da embalagem) parecem "mais nítidas".
 # Por isso a nota final é relativa ao histórico de cada embalagem.
-EDGE_MARGIN_RATIO = 0.03   # caixa a menos de 3% da borda = embalagem possivelmente cortada
-SHARPNESS_WIDTH = 320    # largura usada para medir nitidez sem efeito de escala
-MIN_COMPLETENESS = 0.90    # tamanho mínimo em relação ao tamanho típico da embalagem
+EDGE_MARGIN_RATIO = 0.03  # caixa a menos de 3% da borda = embalagem possivelmente cortada
+SHARPNESS_WIDTH = 320  # largura usada para medir nitidez sem efeito de escala
+MIN_COMPLETENESS = 0.90  # tamanho mínimo em relação ao tamanho típico da embalagem
 PESOS_QUADRO = {
-    "completude": 0.30,    # caixa cobre a embalagem inteira
-    "nitidez": 0.35,       # nitidez da etiqueta (relativa ao melhor quadro da trilha)
-    "centro": 0.20,        # centralização no quadro
-    "confianca": 0.15,     # confiança do YOLO
+    "completude": 0.30,  # caixa cobre a embalagem inteira
+    "nitidez": 0.35,  # nitidez da etiqueta (relativa ao melhor quadro da trilha)
+    "centro": 0.20,  # centralização no quadro
+    "confianca": 0.15,  # confiança do YOLO
 }
 
 
-CROP_MARGIN_RATIO = 0.12   # margem do recorte, em fração da largura/altura da caixa
-OCR_EXTRA_FRAMES = 2       # quadros extras por embalagem para votação do OCR (total 3)
+CROP_MARGIN_RATIO = 0.12  # margem do recorte, em fração da largura/altura da caixa
+OCR_EXTRA_FRAMES = 2  # quadros extras por embalagem para votação do OCR (total 3)
 
 
 def _recorte_com_margem(frame, x1, y1, x2, y2):
     h, w = frame.shape[:2]
     mx = int((x2 - x1) * CROP_MARGIN_RATIO)
     my = int((y2 - y1) * CROP_MARGIN_RATIO)
-    return frame[max(0, y1 - my):min(h, y2 + my), max(0, x1 - mx):min(w, x2 + mx)].copy()
+    return frame[max(0, y1 - my) : min(h, y2 + my), max(0, x1 - mx) : min(w, x2 + mx)].copy()
 
 
 def _percentil(valores, p):
@@ -101,8 +99,9 @@ def _desenhar_anotacao(frame_jpg, coordenadas, rotulo):
     p1 = (coordenadas["x1"], coordenadas["y1"])
     p2 = (coordenadas["x2"], coordenadas["y2"])
     cv2.rectangle(frame, p1, p2, (255, 120, 0), 2)
-    cv2.putText(frame, rotulo, (p1[0], max(14, p1[1] - 6)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 120, 0), 2)
+    cv2.putText(
+        frame, rotulo, (p1[0], max(14, p1[1] - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 120, 0), 2
+    )
     return frame
 
 
@@ -212,7 +211,7 @@ def detect_image(image_path):
             "confidence": None,
             "coordinates": None,
             "annotated_image": None,
-            "crop_image": None
+            "crop_image": None,
         }
 
     best_index = int(result.boxes.conf.argmax())
@@ -246,13 +245,10 @@ def detect_image(image_path):
         "detected": True,
         "class_name": "medicine box",
         "confidence": round(confidence, 4),
-        "coordinates": {
-            "x1": x1, "y1": y1, "x2": x2, "y2": y2
-        },
+        "coordinates": {"x1": x1, "y1": y1, "x2": x2, "y2": y2},
         "annotated_image": str(annotated_path),
-        "crop_image": str(crop_path)
+        "crop_image": str(crop_path),
     }
-
 
 
 def _avaliar_quadro(frame, box, confidence):
@@ -269,8 +265,7 @@ def _avaliar_quadro(frame, box, confidence):
     # testada e descartada: não resolveu e eliminou embalagens legítimas.
 
     totalmente_visivel = (
-        x1 > margem and y1 > margem
-        and x2 < width - margem and y2 < height - margem
+        x1 > margem and y1 > margem and x2 < width - margem and y2 < height - margem
     )
     # Não aceita embalagens cortadas pelas bordas.
     if not totalmente_visivel:
@@ -309,7 +304,7 @@ def _avaliar_quadro(frame, box, confidence):
     escala = SHARPNESS_WIDTH / float(gray.shape[1])
     normal = cv2.resize(gray, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
     nh, nw = normal.shape[:2]
-    interna = normal[int(nh * 0.10):int(nh * 0.90), int(nw * 0.10):int(nw * 0.90)]
+    interna = normal[int(nh * 0.10) : int(nh * 0.90), int(nw * 0.10) : int(nw * 0.90)]
     nitidez_etiqueta = float(cv2.Laplacian(interna, cv2.CV_64F).var()) if interna.size else 0.0
 
     # 2. Centralização
@@ -319,15 +314,10 @@ def _avaliar_quadro(frame, box, confidence):
     dx = abs(centro_x - width / 2) / max(width / 2, 1)
     dy = abs(centro_y - height / 2) / max(height / 2, 1)
 
-    nota_centro = max(
-        0.0,
-        1.0 - ((dx * dx + dy * dy) / 2) ** 0.5
-    )
+    nota_centro = max(0.0, 1.0 - ((dx * dx + dy * dy) / 2) ** 0.5)
 
     # 3. Tamanho da embalagem na imagem
-    proporcao = (
-        (x2 - x1) * (y2 - y1)
-    ) / float(width * height)
+    proporcao = ((x2 - x1) * (y2 - y1)) / float(width * height)
 
     nota_tamanho = min(proporcao / 0.12, 1.0)
 
@@ -358,12 +348,7 @@ def _avaliar_quadro(frame, box, confidence):
         "confidence": nota_confianca,
         "center_score": nota_centro,
         "fully_visible": totalmente_visivel,
-        "coordinates": {
-            "x1": x1,
-            "y1": y1,
-            "x2": x2,
-            "y2": y2
-        }
+        "coordinates": {"x1": x1, "y1": y1, "x2": x2, "y2": y2},
     }
 
 
@@ -376,9 +361,7 @@ def detect_video_packages(video_path, sample_fps=5):
     video_path = Path(video_path)
 
     if not video_path.exists():
-        raise FileNotFoundError(
-            f"Vídeo não encontrado: {video_path}"
-        )
+        raise FileNotFoundError(f"Vídeo não encontrado: {video_path}")
 
     if sample_fps <= 0:
         raise ValueError("sample_fps precisa ser maior que zero.")
@@ -416,7 +399,7 @@ def detect_video_packages(video_path, sample_fps=5):
                 tracker="bytetrack.yaml",
                 conf=TRACK_CONF,
                 imgsz=INFER_IMGSZ,
-                verbose=False
+                verbose=False,
             )
             primeiro_quadro = False
 
@@ -440,29 +423,19 @@ def detect_video_packages(video_path, sample_fps=5):
             # caixa da embalagem escolhida (sem caixas de outras embalagens).
             frame_jpg = None
 
-            for track_id, box, confidence in zip(
-                track_ids, coordinates, confidences
-            ):
+            for track_id, box, confidence in zip(track_ids, coordinates, confidences):
                 track_id = int(track_id)
 
                 # Cada embalagem recebe seu próprio histórico, inclusive dos
                 # quadros em que ainda está parcial (usado para unir trechos).
                 if track_id not in tracks:
-                    tracks[track_id] = {
-                        "hits": 0,
-                        "observacoes": [],
-                        "candidatos": []
-                    }
+                    tracks[track_id] = {"hits": 0, "observacoes": [], "candidatos": []}
 
                 track = tracks[track_id]
                 track["hits"] += 1
-                track["observacoes"].append(
-                    (current_frame, tuple(float(v) for v in box))
-                )
+                track["observacoes"].append((current_frame, tuple(float(v) for v in box)))
 
-                candidato = _avaliar_quadro(
-                    frame, box, confidence
-                )
+                candidato = _avaliar_quadro(frame, box, confidence)
 
                 if candidato is None:
                     continue
@@ -484,7 +457,6 @@ def detect_video_packages(video_path, sample_fps=5):
 
     # Salva uma imagem independente para cada embalagem.
     for track_id, track in embalagens.items():
-
         best, score = _escolher_melhor_quadro(track["candidatos"])
 
         # Exige a embalagem inteira em pelo menos um quadro e um mínimo de
@@ -501,36 +473,47 @@ def detect_video_packages(video_path, sample_fps=5):
 
         # Quadros extras da MESMA embalagem para votação do OCR (etapa 4).
         ocr_crops = [str(crop_path)]
-        completos = [c for c in track["candidatos"]
-                     if c is not best and c["completeness"] >= MIN_COMPLETENESS]
-        for extra in sorted(completos, key=lambda c: c["final_score"], reverse=True)[:OCR_EXTRA_FRAMES]:
+        completos = [
+            c
+            for c in track["candidatos"]
+            if c is not best and c["completeness"] >= MIN_COMPLETENESS
+        ]
+        for extra in sorted(completos, key=lambda c: c["final_score"], reverse=True)[
+            :OCR_EXTRA_FRAMES
+        ]:
             extra_path = OUTPUT_DIR / f"video_ocr_{unique_id}_{extra['frame']}.jpg"
             _salvar_imagem(extra_path, extra["crop"])
             ocr_crops.append(str(extra_path))
 
-        _salvar_imagem(annotated_path, _desenhar_anotacao(
-            best["frame_jpg"], best["coordinates"],
-            f"embalagem {track_id} ({best['confidence']:.2f})"
-        ))
+        _salvar_imagem(
+            annotated_path,
+            _desenhar_anotacao(
+                best["frame_jpg"],
+                best["coordinates"],
+                f"embalagem {track_id} ({best['confidence']:.2f})",
+            ),
+        )
 
-        inspections.append({
-            "track_id": track_id,
-            "confidence": round(best["confidence"], 4),
-            "quality_score": round(score, 4),
-            "sharpness": round(best["sharpness"], 2),
-            "label_sharpness": round(best["label_sharpness"], 2),
-            "completeness": round(best["completeness"], 4),
-            "center_score": round(best["center_score"], 4),
-            "fully_visible": best["fully_visible"],
-            "frame": best["frame"],
-            "timestamp_s": round(best["frame"] / fps, 2),
-            "merged_track_ids": track["ids"],
-            "first_frame": track["observacoes"][0][0],
-            "last_frame": track["observacoes"][-1][0],
-            "coordinates": best["coordinates"],
-            "crop_image": str(crop_path),
-            "ocr_crops": ocr_crops,
-            "annotated_image": str(annotated_path)
-        })
+        inspections.append(
+            {
+                "track_id": track_id,
+                "confidence": round(best["confidence"], 4),
+                "quality_score": round(score, 4),
+                "sharpness": round(best["sharpness"], 2),
+                "label_sharpness": round(best["label_sharpness"], 2),
+                "completeness": round(best["completeness"], 4),
+                "center_score": round(best["center_score"], 4),
+                "fully_visible": best["fully_visible"],
+                "frame": best["frame"],
+                "timestamp_s": round(best["frame"] / fps, 2),
+                "merged_track_ids": track["ids"],
+                "first_frame": track["observacoes"][0][0],
+                "last_frame": track["observacoes"][-1][0],
+                "coordinates": best["coordinates"],
+                "crop_image": str(crop_path),
+                "ocr_crops": ocr_crops,
+                "annotated_image": str(annotated_path),
+            }
+        )
 
     return inspections

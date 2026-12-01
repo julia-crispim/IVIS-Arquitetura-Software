@@ -10,6 +10,7 @@ três leituras concordam. Qualquer divergência deixa o gabarito "Pendente de
 confirmação" e o operador precisa confirmar o valor correto. Nenhum valor é
 escolhido por maioria ou ao acaso.
 """
+
 from __future__ import annotations
 
 import re
@@ -65,7 +66,9 @@ def definir_gabarito(embalagens: list[dict]) -> dict:
     resultado = {
         "status": STATUS_PENDENTE,
         "origem": ORIGEM_AUTOMATICA,
-        "lote": None, "fabricacao": None, "validade": None,
+        "lote": None,
+        "fabricacao": None,
+        "validade": None,
         "referencias": [e["chave"] for e in referencias],
         "leituras_referencia": [
             {"chave": e["chave"], **{c: e.get(c) for c in CAMPOS}} for e in referencias
@@ -86,10 +89,12 @@ def definir_gabarito(embalagens: list[dict]) -> dict:
         if len(normalizados) == 1:
             resultado[campo] = referencias[0][campo]
         else:
-            resultado["divergencias"].append({
-                "campo": campo,
-                "valores": [e[campo] for e in referencias],
-            })
+            resultado["divergencias"].append(
+                {
+                    "campo": campo,
+                    "valores": [e[campo] for e in referencias],
+                }
+            )
 
     if resultado["divergencias"]:
         nomes = ", ".join(NOMES_CAMPOS[d["campo"]] for d in resultado["divergencias"])
@@ -107,11 +112,15 @@ def classificar(leitura: dict, gabarito: dict | None) -> tuple[str, str]:
 
     faltantes = [NOMES_CAMPOS[c] for c in CAMPOS if not normalizar_valor(c, leitura.get(c))]
     if faltantes:
-        return "Não Conforme", "Leitura OCR incompleta: " + ", ".join(faltantes) + " não identificado(s)"
+        return "Não Conforme", "Leitura OCR incompleta: " + ", ".join(
+            faltantes
+        ) + " não identificado(s)"
 
     divergencias = []
     for campo in CAMPOS:
-        if normalizar_valor(campo, leitura.get(campo)) != normalizar_valor(campo, gabarito.get(campo)):
+        if normalizar_valor(campo, leitura.get(campo)) != normalizar_valor(
+            campo, gabarito.get(campo)
+        ):
             divergencias.append(
                 f"{NOMES_CAMPOS[campo]} divergente: {leitura.get(campo)} (gabarito {gabarito.get(campo)})"
             )

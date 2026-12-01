@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from database import get_connection
@@ -31,11 +30,7 @@ def limpar_arquivos(pasta):
             removidos += 1
 
         elif item.is_dir():
-            for filho in sorted(
-                item.rglob("*"),
-                key=lambda p: len(p.parts),
-                reverse=True
-            ):
+            for filho in sorted(item.rglob("*"), key=lambda p: len(p.parts), reverse=True):
                 if filho.is_file() or filho.is_symlink():
                     filho.unlink()
                     removidos += 1
@@ -64,18 +59,13 @@ def limpar_banco():
         # Exclui primeiro as tabelas dependentes por causa das FKs.
         for tabela in TABELAS:
             if tabela in existentes:
-                totais[tabela] = connection.execute(
-                    f"SELECT COUNT(*) FROM {tabela}"
-                ).fetchone()[0]
+                totais[tabela] = connection.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0]
 
                 connection.execute(f"DELETE FROM {tabela}")
 
         # Reinicia os IDs.
         if "sqlite_sequence" in existentes:
-            nomes = tuple(
-                tabela for tabela in TABELAS
-                if tabela in existentes
-            )
+            nomes = tuple(tabela for tabela in TABELAS if tabela in existentes)
 
             if nomes:
                 placeholders = ",".join("?" for _ in nomes)
@@ -85,7 +75,7 @@ def limpar_banco():
                     DELETE FROM sqlite_sequence
                     WHERE name IN ({placeholders})
                     """,
-                    nomes
+                    nomes,
                 )
 
         connection.commit()

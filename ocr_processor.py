@@ -3,11 +3,12 @@
 Recebe o recorte produzido pelo YOLO e devolve os campos lidos e os erros.
 O EasyOCR e inicializado sob demanda para evitar carregar os modelos no import.
 """
+
 from __future__ import annotations
 
+import re
 from collections import Counter
 from pathlib import Path
-import re
 from typing import Any
 
 import cv2
@@ -27,6 +28,7 @@ def obter_leitor():
 
 class GerenciadorGabarito:
     """Mantém a validação estrutural por sequência do código original."""
+
     def __init__(self, tamanho_amostra: int = 3):
         self.tamanho_amostra = tamanho_amostra
         self.historico_amostras: list[int] = []
@@ -62,8 +64,20 @@ _PADRAO_DATA = re.compile(
 )
 _MESES = r"JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ"
 _PADRAO_LOTE = re.compile(r"^(?=.*\d)[A-Z0-9][A-Z0-9-]{4,11}$", re.IGNORECASE)
-_ROTULOS = {"L", "LOTE", "F", "FAB", "FABR", "FABRICACAO", "FABRICAÇÃO",
-            "V", "VAL", "VALIDADE", "VAL.", "DATA"}
+_ROTULOS = {
+    "L",
+    "LOTE",
+    "F",
+    "FAB",
+    "FABR",
+    "FABRICACAO",
+    "FABRICAÇÃO",
+    "V",
+    "VAL",
+    "VALIDADE",
+    "VAL.",
+    "DATA",
+}
 
 
 def _ler_imagem(caminho: str | Path, flags=cv2.IMREAD_COLOR):
@@ -90,8 +104,18 @@ def _chave_data(data: str) -> tuple[int, int, int]:
     """Converte datas reconhecidas em chave cronológica para o fallback."""
     valor = data.upper().replace(" ", "")
     meses = {
-        "JAN": 1, "FEV": 2, "MAR": 3, "ABR": 4, "MAI": 5, "JUN": 6,
-        "JUL": 7, "AGO": 8, "SET": 9, "OUT": 10, "NOV": 11, "DEZ": 12,
+        "JAN": 1,
+        "FEV": 2,
+        "MAR": 3,
+        "ABR": 4,
+        "MAI": 5,
+        "JUN": 6,
+        "JUL": 7,
+        "AGO": 8,
+        "SET": 9,
+        "OUT": 10,
+        "NOV": 11,
+        "DEZ": 12,
     }
     m = re.fullmatch(r"([A-Z]{3})[/\-]?(\d{2,4})", valor)
     if m and m.group(1) in meses:
@@ -118,7 +142,9 @@ def _rotulo_data(texto: str) -> str | None:
     return None
 
 
-def extrair_dados_cartucho(textos_detectados: list[str]) -> tuple[str | None, str | None, str | None]:
+def extrair_dados_cartucho(
+    textos_detectados: list[str],
+) -> tuple[str | None, str | None, str | None]:
     """Extrai lote, fabricação e validade priorizando os rótulos impressos F e V.
 
     O fallback cronológico só é usado quando o OCR não capturou os rótulos:
@@ -134,18 +160,15 @@ def extrair_dados_cartucho(textos_detectados: list[str]) -> tuple[str | None, st
         compacto = re.sub(r"\s+", "", limpo)
 
         # Lote: não inclui o L isolado do rótulo; guarda somente o código numérico.
-        candidatos_lote = re.findall(
-            r"(?<![A-Z0-9])[A-Z]?[A-Z0-9-]{5,11}(?![A-Z0-9])",
-            compacto
-        )
+        candidatos_lote = re.findall(r"(?<![A-Z0-9])[A-Z]?[A-Z0-9-]{5,11}(?![A-Z0-9])", compacto)
         for candidato in candidatos_lote:
             candidato = candidato.strip("-:;.,")
             if candidato.startswith("L") and candidato[1:].isdigit():
                 candidato = candidato[1:]
             if _PADRAO_LOTE.fullmatch(candidato) and candidato.upper() not in _ROTULOS:
-                if (any(ch.isalpha() for ch in candidato) and any(ch.isdigit() for ch in candidato)) or (
-                    candidato.isdigit() and 5 <= len(candidato) <= 8
-                ):
+                if (
+                    any(ch.isalpha() for ch in candidato) and any(ch.isdigit() for ch in candidato)
+                ) or (candidato.isdigit() and 5 <= len(candidato) <= 8):
                     lote = lote or candidato
                     break
 
@@ -182,7 +205,6 @@ def extrair_dados_cartucho(textos_detectados: list[str]) -> tuple[str | None, st
     return lote, fabricacao, validade
 
 
-
 # ---------------------------------------------------------------------------
 # Leitura por linhas (etapa 4).
 # Testes de 2026-11-25 com 14 recortes de vídeo mostraram que o EasyOCR lê o
@@ -192,17 +214,31 @@ def extrair_dados_cartucho(textos_detectados: list[str]) -> tuple[str | None, st
 # a própria linha.
 # ---------------------------------------------------------------------------
 OCR_ALLOWLIST = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/-."
-_MESES_LISTA = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN",
-                "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
+_MESES_LISTA = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
 _ALIAS_FAB = {"F", "FAB", "FABR", "E", "6", "€", "P"}
 _ALIAS_VAL = {"V", "VAL", "Y", "4", "U", "W"}
 # Trocas típicas do OCR nesta impressão (mês só tem letras).
-_DIGITO_LETRA = str.maketrans({"0": "O", "1": "I", "2": "Z", "4": "A", "5": "S",
-                               "6": "G", "7": "T", "8": "B"})
-_CONFUSOES = {frozenset(p) for p in (("M", "N"), ("M", "H"), ("M", "K"), ("M", "W"),
-                                      ("R", "P"), ("V", "Y"), ("V", "U"), ("G", "C"),
-                                      ("O", "D"), ("O", "Q"), ("E", "F"), ("I", "L"),
-                                      ("T", "I"))}
+_DIGITO_LETRA = str.maketrans(
+    {"0": "O", "1": "I", "2": "Z", "4": "A", "5": "S", "6": "G", "7": "T", "8": "B"}
+)
+_CONFUSOES = {
+    frozenset(p)
+    for p in (
+        ("M", "N"),
+        ("M", "H"),
+        ("M", "K"),
+        ("M", "W"),
+        ("R", "P"),
+        ("V", "Y"),
+        ("V", "U"),
+        ("G", "C"),
+        ("O", "D"),
+        ("O", "Q"),
+        ("E", "F"),
+        ("I", "L"),
+        ("T", "I"),
+    )
+}
 # Separador obrigatório: sem ele, um lote como 100648 parecia "006/48".
 _PADRAO_DATA_LINHA = re.compile(r"([A-Z0-9€]{3})[/\-.](\d{2}(?:\d{2})?)$")
 
@@ -249,8 +285,9 @@ def _agrupar_linhas(resultados) -> list[list[str]]:
             continue
         ys = [p[1] for p in bbox]
         xs = [p[0] for p in bbox]
-        itens.append({"yc": (min(ys) + max(ys)) / 2, "h": max(ys) - min(ys),
-                      "x": min(xs), "texto": texto})
+        itens.append(
+            {"yc": (min(ys) + max(ys)) / 2, "h": max(ys) - min(ys), "x": min(xs), "texto": texto}
+        )
     itens.sort(key=lambda i: i["yc"])
     linhas: list[list[dict]] = []
     for item in itens:
@@ -262,7 +299,7 @@ def _agrupar_linhas(resultados) -> list[list[str]]:
                 ultima.append(item)
                 continue
         linhas.append([item])
-    return [[i["texto"] for i in sorted(l, key=lambda i: i["x"])] for l in linhas]
+    return [[i["texto"] for i in sorted(linha, key=lambda i: i["x"])] for linha in linhas]
 
 
 def _rotulo_e_valor(tokens: list[str]) -> tuple[str, str]:
@@ -273,7 +310,7 @@ def _rotulo_e_valor(tokens: list[str]) -> tuple[str, str]:
     junto = "".join(tokens)
     m = _PADRAO_DATA_LINHA.search(junto)
     if m and m.start() > 0:  # rótulo colado na data: "YA60/27", "FMAR/26"
-        return junto[:m.start()], junto[m.start():]
+        return junto[: m.start()], junto[m.start() :]
     return "", junto
 
 
@@ -328,7 +365,7 @@ def votar_campos(leituras: list[dict[str, Any]]) -> dict[str, Any]:
     resultado: dict[str, Any] = {"votos": {}, "divergentes": []}
     for campo in ("lote", "fabricacao", "validade"):
         principal = leituras[0].get(campo)
-        valores = [l.get(campo) for l in leituras if l.get(campo)]
+        valores = [leitura.get(campo) for leitura in leituras if leitura.get(campo)]
         contagem = Counter(valores)
         resultado["votos"][campo] = dict(contagem.most_common())
         escolhido = principal
@@ -357,11 +394,12 @@ def validar_campos_obrigatorios(lote, fabricacao, validade):
     if not faltantes:
         return []
 
-    return [{
-        "codigo": "E-MF-02",
-        "descricao": "Campo obrigatório não identificado: "
-                     + ", ".join(faltantes) + "."
-    }]
+    return [
+        {
+            "codigo": "E-MF-02",
+            "descricao": "Campo obrigatório não identificado: " + ", ".join(faltantes) + ".",
+        }
+    ]
 
 
 def avaliar_qualidade_leitura(resultados_ocr, caminho_imagem):
@@ -369,13 +407,14 @@ def avaliar_qualidade_leitura(resultados_ocr, caminho_imagem):
     avisos = []
 
     if avaliar_contraste_imagem(caminho_imagem):
-        avisos.append({
-            "codigo": "A-LC-01",
-            "descricao": (
-                "Baixo contraste ou nitidez insuficiente. "
-                "Confira visualmente a leitura."
-            )
-        })
+        avisos.append(
+            {
+                "codigo": "A-LC-01",
+                "descricao": (
+                    "Baixo contraste ou nitidez insuficiente. Confira visualmente a leitura."
+                ),
+            }
+        )
 
     for _bbox, texto, probabilidade in resultados_ocr:
         texto_limpo = _normalizar_rotulo(texto.strip())
@@ -386,18 +425,19 @@ def avaliar_qualidade_leitura(resultados_ocr, caminho_imagem):
         confianca = float(probabilidade)
 
         if 0.0 < confianca < 0.60:
-            avisos.append({
-                "codigo": "A-DC-03",
-                "descricao": (
-                    f"Baixa confiança no texto '{texto}' "
-                    f"(Confiança: {confianca:.2f}). "
-                    "Confira visualmente a leitura."
-                )
-            })
+            avisos.append(
+                {
+                    "codigo": "A-DC-03",
+                    "descricao": (
+                        f"Baixa confiança no texto '{texto}' "
+                        f"(Confiança: {confianca:.2f}). "
+                        "Confira visualmente a leitura."
+                    ),
+                }
+            )
             break
 
     return avisos
-
 
 
 def processar_etiqueta(caminho_imagem: str | Path) -> dict[str, Any]:
@@ -421,7 +461,9 @@ def processar_etiqueta(caminho_imagem: str | Path) -> dict[str, Any]:
     resultados = obter_leitor().readtext(
         imagem_ocr, detail=1, paragraph=False, allowlist=OCR_ALLOWLIST
     )
-    textos_validos = [texto.strip() for _bbox, texto, prob in resultados if texto.strip() and prob > 0.0]
+    textos_validos = [
+        texto.strip() for _bbox, texto, prob in resultados if texto.strip() and prob > 0.0
+    ]
     lote, fabricacao, validade = extrair_por_linhas(resultados)
     # Fallback para o extrator antigo apenas nos campos que ficaram vazios.
     if not (lote and fabricacao and validade):
@@ -444,10 +486,7 @@ def processar_etiqueta(caminho_imagem: str | Path) -> dict[str, Any]:
         "fabricacao": fabricacao,
         "validade": validade,
         "textos_detectados": [
-            {
-                "texto": texto,
-                "confianca": round(float(prob), 4)
-            }
+            {"texto": texto, "confianca": round(float(prob), 4)}
             for _bbox, texto, prob in resultados
         ],
         "erros": erros,
@@ -482,16 +521,18 @@ def processar_embalagem(caminhos: list[str | Path]) -> dict[str, Any]:
     principal["votos"] = votacao["votos"]
     if votacao["divergentes"]:
         nomes = {"lote": "Lote", "fabricacao": "Fabricação", "validade": "Validade"}
-        principal["avisos"] = list(principal.get("avisos", [])) + [{
-            "codigo": "A-OC-04",
-            "descricao": "Leitura diferente entre quadros da mesma embalagem: "
-                         + ", ".join(nomes[c] for c in votacao["divergentes"])
-                         + ". Confira visualmente a leitura."
-        }]
+        principal["avisos"] = list(principal.get("avisos", [])) + [
+            {
+                "codigo": "A-OC-04",
+                "descricao": "Leitura diferente entre quadros da mesma embalagem: "
+                + ", ".join(nomes[c] for c in votacao["divergentes"])
+                + ". Confira visualmente a leitura.",
+            }
+        ]
         principal["qualidade_imagem"] = "Atenção"
     principal["leituras"] = [
-        {"arquivo": c.name, **{k: l[k] for k in ("lote", "fabricacao", "validade")}}
-        for c, l in zip(caminhos, leituras)
+        {"arquivo": c.name, **{k: leitura[k] for k in ("lote", "fabricacao", "validade")}}
+        for c, leitura in zip(caminhos, leituras)
     ]
     principal["erros"] = validar_campos_obrigatorios(
         principal["lote"], principal["fabricacao"], principal["validade"]
