@@ -3,7 +3,7 @@ node_modules/
 
 # Arquivos gerados pelo sistema
 dist/
-_pycache_/
+__pycache__/
 *.pyc
 backend/ivis.db
 backend/uploads/
@@ -13,3 +13,4 @@ backend/processed/
 .ruff_cache/
 .pytest_cache/
 .eslintcache
+.venv/

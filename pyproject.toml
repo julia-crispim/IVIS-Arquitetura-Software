@@ -2,6 +2,9 @@
 target-version = "py310"
 line-length = 100
 extend-exclude = ["node_modules", "dist"]
+# Os módulos do backend são importados pelo nome (ex.: "from database import ...").
+# Sem esta linha o Ruff os trataria como bibliotecas de terceiros ao ordenar os imports.
+src = ["backend"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
@@ -9,3 +12,8 @@ select = ["E4", "E7", "E9", "F", "I"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+line-ending = "lf"
+
+[tool.ruff.lint.isort]
+# Mantém "CAMPOS as CAMPOS_GABARITO" no mesmo bloco dos demais nomes importados de gabarito.
+combine-as-imports = true
