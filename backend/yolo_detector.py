@@ -6,7 +6,8 @@ from typing import Any, Protocol
 from uuid import uuid4
 
 import cv2
-import numpy as np
+
+from imagens import ler_imagem, salvar_imagem
 
 BASE_DIR = Path(__file__).parent
 MODEL_PATH = BASE_DIR / "models" / "best_v3.pt"
@@ -254,27 +255,6 @@ def _unir_trechos(tracks, max_gap_frames):
     return unidos
 
 
-def _salvar_imagem(caminho, imagem):
-    # imencode + tofile funciona com acentos no caminho (ex.: "IVIS-Protótipo"),
-    # o que cv2.imwrite não garante no Windows.
-    caminho = Path(caminho)
-    ok, buffer = cv2.imencode(caminho.suffix or ".jpg", imagem)
-    if not ok:
-        raise ValueError(f"Não foi possível salvar a imagem: {caminho}")
-    buffer.tofile(str(caminho))
-
-
-def ler_imagem(caminho, flags=cv2.IMREAD_COLOR):
-    """Lê imagem aceitando acentos no caminho; devolve None se não abrir."""
-    try:
-        dados = np.fromfile(str(caminho), dtype=np.uint8)
-    except OSError:
-        return None
-    if dados.size == 0:
-        return None
-    return cv2.imdecode(dados, flags)
-
-
 def detect_image(image_path, detector: DetectorEmbalagens | None = None):
     """Mantém a detecção de imagem individual para compatibilidade."""
     image_path = Path(image_path)
@@ -323,8 +303,8 @@ def detect_image(image_path, detector: DetectorEmbalagens | None = None):
     crop_path = OUTPUT_DIR / f"etiqueta_{unique_id}.jpg"
     annotated_path = OUTPUT_DIR / f"detecao_{unique_id}.jpg"
 
-    _salvar_imagem(crop_path, crop)
-    _salvar_imagem(annotated_path, resultado.imagem_anotada)
+    salvar_imagem(crop_path, crop)
+    salvar_imagem(annotated_path, resultado.imagem_anotada)
 
     return {
         "detected": True,
@@ -535,7 +515,7 @@ def detect_video_packages(video_path, sample_fps=5, detector: DetectorEmbalagens
         crop_path = OUTPUT_DIR / f"video_crop_{unique_id}.jpg"
         annotated_path = OUTPUT_DIR / f"video_frame_{unique_id}.jpg"
 
-        _salvar_imagem(crop_path, best["crop"])
+        salvar_imagem(crop_path, best["crop"])
 
         # Quadros extras da MESMA embalagem para votação do OCR (etapa 4).
         ocr_crops = [str(crop_path)]
@@ -548,10 +528,10 @@ def detect_video_packages(video_path, sample_fps=5, detector: DetectorEmbalagens
             :OCR_EXTRA_FRAMES
         ]:
             extra_path = OUTPUT_DIR / f"video_ocr_{unique_id}_{extra['frame']}.jpg"
-            _salvar_imagem(extra_path, extra["crop"])
+            salvar_imagem(extra_path, extra["crop"])
             ocr_crops.append(str(extra_path))
 
-        _salvar_imagem(
+        salvar_imagem(
             annotated_path,
             _desenhar_anotacao(
                 best["frame_jpg"],
