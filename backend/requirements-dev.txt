@@ -1,0 +1,8 @@
+# Ferramentas de qualidade e testes. Os testes não usam YOLO nem EasyOCR,
+# por isso este arquivo instala só as bibliotecas leves do backend.
+Flask>=3.0,<4.0
+flask-cors>=4.0,<7.0
+numpy>=1.26
+opencv-python-headless>=4.9
+pytest>=8.0
+ruff==0.17.6

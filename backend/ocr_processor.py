@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import cv2
-import easyocr
-import numpy as np
+
+from imagens import ler_imagem
 
 _reader = None
 
@@ -22,6 +22,8 @@ def obter_leitor():
     """Cria o leitor apenas na primeira inspeção."""
     global _reader
     if _reader is None:
+        import easyocr  # import pesado (torch): só quando o OCR é usado
+
         _reader = easyocr.Reader(["pt", "en"], gpu=False)
     return _reader
 
@@ -80,17 +82,8 @@ _ROTULOS = {
 }
 
 
-def _ler_imagem(caminho: str | Path, flags=cv2.IMREAD_COLOR):
-    """Lê imagem aceitando acentos no caminho (cv2.imread não garante no Windows)."""
-    try:
-        dados = np.fromfile(str(caminho), dtype=np.uint8)
-    except OSError:
-        return None
-    return cv2.imdecode(dados, flags) if dados.size else None
-
-
 def avaliar_contraste_imagem(caminho_imagem: str | Path) -> bool:
-    imagem = _ler_imagem(caminho_imagem, cv2.IMREAD_GRAYSCALE)
+    imagem = ler_imagem(caminho_imagem, cv2.IMREAD_GRAYSCALE)
     if imagem is None:
         return False
     return cv2.Laplacian(imagem, cv2.CV_64F).var() < 100.0
@@ -526,7 +519,7 @@ def processar_etiqueta(
     if not caminho.exists():
         raise FileNotFoundError(f"Imagem não encontrada: {caminho}")
 
-    imagem = _ler_imagem(caminho)
+    imagem = ler_imagem(caminho)
     if imagem is None:
         raise ValueError(f"Não foi possível abrir a imagem: {caminho}")
 

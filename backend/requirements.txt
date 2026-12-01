@@ -1,2 +1,10 @@
+# Dependências para executar o backend do IVIS (Python 3.12).
 Flask>=3.0,<4.0
 flask-cors>=4.0,<7.0
+numpy>=1.26
+opencv-python-headless>=4.9
+# Detecção (YOLO) e rastreamento (ByteTrack usa o pacote lap)
+ultralytics>=8.3,<9.0
+lap>=0.5.12
+# OCR das etiquetas (instala o torch)
+easyocr>=1.7,<2.0
